@@ -53,30 +53,32 @@ const QuestionPanel: FC<IDockviewPanelProps> = () => {
   const slug = c.problem.leetcodeUrl ? leetcodeSlug(c.problem.leetcodeUrl) : undefined;
   const gfg = c.problem.resourceUrl && isGfgArticle(c.problem.resourceUrl) ? c.problem.resourceUrl : "";
   return (
-    <div className="h-full flex flex-col bg-white dark:bg-slate-900/50">
-      {/* Problem header */}
-      <div className="shrink-0 border-b border-slate-200 dark:border-slate-800 px-6 py-4 bg-slate-50 dark:bg-slate-800/30">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">{c.problem.title}</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+    <div className="h-full flex flex-col bg-white dark:bg-slate-900">
+      {/* Problem header - clean and minimal */}
+      <div className="shrink-0 border-b border-slate-200 dark:border-slate-700 px-6 py-3">
+        <div className="flex items-start justify-between gap-3 mb-2">
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white flex-1">{c.problem.title}</h1>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className={`px-2.5 py-0.5 rounded text-xs font-semibold ${
             c.problem.difficulty === 'Easy'
-              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
+              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
               : c.problem.difficulty === 'Medium'
-              ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
-              : 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300'
+              ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300'
+              : 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
           }`}>
             {c.problem.difficulty}
           </span>
           {!c.problem.leetcodeUrl && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-500/20 dark:text-blue-300">
+            <span className="px-2.5 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300">
               In-app
             </span>
           )}
         </div>
       </div>
 
-      {/* Problem statement */}
-      <div className="flex-1 overflow-y-auto p-6 dark:text-slate-100">
+      {/* Problem statement - clean typography */}
+      <div className="flex-1 overflow-y-auto p-6 text-slate-700 dark:text-slate-300">
         {gfg ? (
           <GfgStatement url={gfg} />
         ) : (
@@ -310,13 +312,13 @@ function StatementBlock({
 }): ReactNode {
   if (html) {
     return (
-      <div>
+      <div className="space-y-4">
         {tags && tags.length > 0 && (
-          <div className="mb-3 flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {tags.map((t) => (
               <span
                 key={t}
-                className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                className="rounded-lg bg-indigo-100 px-3 py-1 text-xs font-medium text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300"
               >
                 {t}
               </span>
@@ -324,7 +326,7 @@ function StatementBlock({
           </div>
         )}
         <div
-          className="lc-statement text-slate-700 dark:text-slate-300"
+          className="lc-statement prose dark:prose-invert max-w-none text-base leading-relaxed text-slate-700 dark:text-slate-300"
           dangerouslySetInnerHTML={{ __html: html }}
         />
       </div>
@@ -333,45 +335,47 @@ function StatementBlock({
   if (loading) {
     return (
       <div className="flex items-center gap-3 text-sm text-slate-500">
-        <Spinner /> Loading problem…
+        <Spinner /> Loading…
       </div>
     );
   }
   if (!slug) {
     return (
-      <div>
-        <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">Guided lesson</h2>
-        <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
-          See the walkthrough video and article in the Solutions tab, then practice in the editor.
+      <div className="space-y-3">
+        <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">Guided Lesson</h3>
+        <p className="text-sm text-slate-600 dark:text-slate-400">
+          See the walkthrough video and article in the Solutions tab.
         </p>
         {resourceUrl && (
           <a
             href={resourceUrl}
             target="_blank"
             rel="noreferrer"
-            className="mt-3 inline-block rounded-lg bg-indigo-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-600"
+            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 transition-colors"
           >
-            Read the article ↗
+            Read Article ↗
           </a>
         )}
       </div>
     );
   }
   return (
-    <div>
-      <p className="text-sm text-slate-500 dark:text-slate-400">
+    <div className="space-y-3">
+      <p className="text-sm text-slate-600 dark:text-slate-400">
         {premium
-          ? "This is a LeetCode Premium problem, so the statement can't be shown here."
-          : "Couldn't load the problem statement here."}
+          ? "Premium problem - view on LeetCode"
+          : "Problem statement unavailable"}
       </p>
-      <a
-        href={leetcodeUrl}
-        target="_blank"
-        rel="noreferrer"
-        className="mt-3 inline-block rounded-lg bg-amber-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-600"
-      >
-        Read on LeetCode ↗
-      </a>
+      {leetcodeUrl && (
+        <a
+          href={leetcodeUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-700 transition-colors"
+        >
+          LeetCode ↗
+        </a>
+      )}
     </div>
   );
 }
