@@ -43,7 +43,7 @@ const useWorkspace = () => {
   return c;
 };
 
-const LAYOUT_KEY = "dsa-dock-v3"; // Bumped to reset cached layouts
+const LAYOUT_KEY = "dsa-dock-v4"; // Optimized for HackerRank/LeetCode hybrid
 
 // ---- panels ----
 
@@ -178,7 +178,7 @@ const SolutionsPanel: FC<IDockviewPanelProps> = () => {
 const CodePanel: FC<IDockviewPanelProps> = () => {
   const c = useWorkspace();
   return (
-    <div className="h-full bg-slate-50 p-1.5 dark:bg-slate-950">
+    <div className="h-full bg-white dark:bg-slate-900 p-0">
       <EditorPanel key={c.problem.id} problemId={c.problem.id} leetcodeUrl={c.problem.leetcodeUrl} />
     </div>
   );

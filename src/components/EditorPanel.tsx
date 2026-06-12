@@ -93,6 +93,7 @@ function EditorInner({
   const [consoleOpen, setConsoleOpen] = useState(false);
   const [stdin, setStdin] = useState("");
   const [consoleHeight, setConsoleHeight] = useState(192); // h-48 = 12rem = 192px
+  const [consoleTab, setConsoleTab] = useState<"input" | "output">("output");
   const resizeRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => localStorage.setItem(FONT_KEY, String(fontSize)), [fontSize]);
@@ -254,29 +255,45 @@ function EditorInner({
 
   const panel = (
     <div className="flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex flex-nowrap items-center gap-1 border-b border-slate-200 px-2 py-1.5 dark:border-slate-800 overflow-x-auto shrink-0">
-        <select
-          value={lang}
-          onChange={(e) => switchLang(e.target.value as Language)}
-          className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-          title="Language"
-        >
-          {LANG_ORDER.map((l) => (
-            <option key={l} value={l}>
-              {LANGS[l].label}
-            </option>
-          ))}
-        </select>
+      <div className="flex flex-nowrap items-center gap-2 border-b border-slate-200 px-3 py-2 dark:border-slate-800 overflow-x-auto shrink-0 bg-slate-50 dark:bg-slate-800/50">
+        {/* Language selector - prominent like HackerRank */}
+        <div className="flex items-center gap-2">
+          <label className="text-xs font-semibold text-slate-600 dark:text-slate-400 whitespace-nowrap">Lang:</label>
+          <select
+            value={lang}
+            onChange={(e) => switchLang(e.target.value as Language)}
+            className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-400 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
+            title="Select programming language"
+          >
+            {LANG_ORDER.map((l) => (
+              <option key={l} value={l}>
+                {LANGS[l].label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Run button - prominent and action-focused like HackerRank */}
         <button
           onClick={runCode}
           disabled={run.isPending}
-          className="ml-1 rounded-md bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+          className="ml-1 flex items-center gap-1.5 rounded-md bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60 transition-colors"
           title="Run code (⌘/Ctrl+Enter) • Toggle console (⌘/Ctrl+J)"
         >
-          {run.isPending ? "Running…" : "▶ Run"}
+          {run.isPending ? (
+            <>
+              <span className="animate-spin">⟳</span>
+              Running…
+            </>
+          ) : (
+            <>
+              ▶
+              <span className="hidden sm:inline">Run Code</span>
+            </>
+          )}
         </button>
 
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-1.5">
           <button onClick={() => setFontSize((s) => Math.max(11, s - 1))} className={action} title="Smaller font">
             A−
           </button>
@@ -332,51 +349,70 @@ function EditorInner({
       </div>
 
       {consoleOpen && (
-        <div className="flex shrink-0 flex-col border-t border-slate-200 dark:border-slate-800" style={{ height: `${consoleHeight}px` }}>
+        <div className="flex shrink-0 flex-col border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/30" style={{ height: `${consoleHeight}px` }}>
           <div
             ref={resizeRef}
             className="h-1 shrink-0 cursor-row-resize bg-slate-300 hover:bg-slate-400 dark:bg-slate-700 dark:hover:bg-slate-600 transition-colors"
             title="Drag to resize console (or use ⌘/Ctrl+J to toggle)"
           />
-          <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-1.5 text-xs dark:border-slate-800">
-            <span className="font-semibold text-slate-600 dark:text-slate-300">Console</span>
-            {run.isPending && <span className="text-slate-400">running…</span>}
-            {!run.isPending && run.data && (
-              <span
-                className={
-                  run.data.code === 0
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : "text-rose-600 dark:text-rose-400"
-                }
+          <div className="flex items-center justify-between border-b border-slate-200 px-3 py-1.5 text-xs dark:border-slate-800">
+            <div className="flex items-center gap-3">
+              {/* Console tabs like HackerRank */}
+              <button
+                onClick={() => setConsoleTab("input")}
+                className={`px-2 py-1 font-medium transition-colors ${
+                  consoleTab === "input"
+                    ? "text-indigo-600 border-b-2 border-indigo-600 dark:text-indigo-400 dark:border-indigo-400"
+                    : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300"
+                }`}
               >
-                exit {run.data.code}
-                {run.data.signal ? ` (${run.data.signal})` : ""}
-              </span>
-            )}
+                Input
+              </button>
+              <button
+                onClick={() => setConsoleTab("output")}
+                className={`px-2 py-1 font-medium transition-colors ${
+                  consoleTab === "output"
+                    ? "text-indigo-600 border-b-2 border-indigo-600 dark:text-indigo-400 dark:border-indigo-400"
+                    : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300"
+                }`}
+              >
+                Output
+              </button>
+              <div className="ml-2 h-4 w-px bg-slate-300 dark:bg-slate-600" />
+              {run.isPending && <span className="text-slate-500 dark:text-slate-400">running…</span>}
+              {!run.isPending && run.data && (
+                <span
+                  className={
+                    run.data.code === 0
+                      ? "text-emerald-600 dark:text-emerald-400 font-semibold"
+                      : "text-rose-600 dark:text-rose-400 font-semibold"
+                  }
+                >
+                  {run.data.code === 0 ? "✓" : "✕"} Exit {run.data.code}
+                </span>
+              )}
+            </div>
             <button
               onClick={() => setConsoleOpen(false)}
-              className="ml-auto text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+              className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
               title="Close console (⌘/Ctrl+J)"
             >
               ✕
             </button>
           </div>
-          <div className="grid min-h-0 flex-1 grid-cols-2 divide-x divide-slate-200 dark:divide-slate-800">
-            <div className="flex min-h-0 flex-col">
-              <span className="px-2 pt-1 text-[10px] uppercase tracking-wide text-slate-400">Input (stdin)</span>
+          <div className="min-h-0 flex-1 overflow-hidden">
+            {consoleTab === "input" ? (
               <textarea
                 value={stdin}
                 onChange={(e) => setStdin(e.target.value)}
-                placeholder="Input passed to your program…"
-                className="min-h-0 flex-1 resize-none bg-transparent p-2 font-mono text-xs outline-none"
+                placeholder="Provide input to your program…"
+                className="h-full w-full resize-none bg-white p-3 font-mono text-xs outline-none dark:bg-slate-900 dark:text-slate-100"
               />
-            </div>
-            <div className="flex min-h-0 flex-col">
-              <span className="px-2 pt-1 text-[10px] uppercase tracking-wide text-slate-400">Output</span>
-              <pre className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap p-2 font-mono text-xs text-slate-700 dark:text-slate-300">
-                {runOutput}
+            ) : (
+              <pre className="h-full w-full overflow-auto bg-white p-3 font-mono text-xs text-slate-700 dark:bg-slate-900 dark:text-slate-300 whitespace-pre-wrap break-words">
+                {runOutput || "(no output)"}
               </pre>
-            </div>
+            )}
           </div>
         </div>
       )}
