@@ -81,75 +81,62 @@ export default function ProblemView() {
   const next = siblings && idx >= 0 && idx < siblings.length - 1 ? siblings[idx + 1] : null;
 
   return (
-    <div className="flex h-full flex-col gap-2 overflow-hidden">
-      {/* Breadcrumb + prev/next */}
-      <div className="flex items-center justify-between gap-3 text-sm shrink-0">
-        <Link to={`/sheet/${sheetId}`} className="truncate text-slate-500 hover:text-indigo-600 dark:text-slate-400">
-          ← {problem.unit} <span className="text-slate-300 dark:text-slate-600">/</span> {problem.chapter}
-        </Link>
-        <div className="flex shrink-0 gap-1">
-          <NavBtn to={prev ? `/problem/${prev.id}` : undefined} label="Prev" />
-          <NavBtn to={next ? `/problem/${next.id}` : undefined} label="Next" />
+    <div className="flex h-full flex-col relative">
+      {/* Top bar: Breadcrumb + Title + Star + Actions */}
+      <div className="shrink-0 border-b border-slate-200 bg-white px-4 py-2 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center justify-between gap-2 mb-2 text-sm">
+          <Link to={`/sheet/${sheetId}`} className="truncate text-slate-500 hover:text-indigo-600 dark:text-slate-400">
+            ← {problem.unit} <span className="text-slate-300 dark:text-slate-600">/</span> {problem.chapter}
+          </Link>
+          <div className="flex shrink-0 gap-1">
+            <NavBtn to={prev ? `/problem/${prev.id}` : undefined} label="◀" />
+            <NavBtn to={next ? `/problem/${next.id}` : undefined} label="▶" />
+          </div>
         </div>
-      </div>
 
-      {/* Title row */}
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
-        <h1 className="text-lg font-bold sm:text-xl">{problem.title}</h1>
-        <DifficultyBadge value={problem.difficulty} />
-        {!problem.leetcodeUrl && (
-          <span
-            className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400"
-            title="This problem isn't on LeetCode — statement provided in-app"
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-lg font-bold">{problem.title}</h1>
+          <DifficultyBadge value={problem.difficulty} />
+          {!problem.leetcodeUrl && (
+            <span
+              className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+              title="Not on LeetCode"
+            >
+              In-app
+            </span>
+          )}
+          <button
+            onClick={() => update.mutate({ problemId: problem.id, sheetId, patch: { starred: !problem.starred } })}
+            className={`text-lg leading-none ml-auto ${problem.starred ? "text-amber-400" : "text-slate-300 hover:text-amber-400 dark:text-slate-600"}`}
+            title={problem.starred ? "Unstar" : "Star"}
           >
-            Not on LeetCode
-          </span>
-        )}
-        <button
-          onClick={() => update.mutate({ problemId: problem.id, sheetId, patch: { starred: !problem.starred } })}
-          className={`text-2xl leading-none ${problem.starred ? "text-amber-400" : "text-slate-300 hover:text-amber-400 dark:text-slate-600"}`}
-          title={problem.starred ? "Unstar" : "Star"}
-        >
-          {problem.starred ? "★" : "☆"}
-        </button>
-        <div className="ml-auto flex flex-wrap gap-2">
+            {problem.starred ? "★" : "☆"}
+          </button>
           {problem.leetcodeUrl && (
             <a
               href={problem.leetcodeUrl}
               target="_blank"
               rel="noreferrer"
-              className="rounded-lg border border-amber-300 px-3 py-1.5 text-sm font-medium text-amber-700 hover:bg-amber-50 dark:border-amber-500/40 dark:text-amber-300 dark:hover:bg-amber-500/10"
+              className="hidden sm:block rounded-lg border border-amber-300 px-2 py-1 text-xs font-medium text-amber-700 hover:bg-amber-50 dark:border-amber-500/40 dark:text-amber-300 dark:hover:bg-amber-500/10"
             >
-              Solve on LeetCode ↗
+              LeetCode ↗
             </a>
           )}
           <button
             onClick={() => update.mutate({ problemId: problem.id, sheetId, patch: { done: !problem.done } })}
-            className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+            className={`rounded-lg px-2 py-1 text-xs font-medium transition-colors ${
               problem.done
                 ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
                 : "bg-indigo-500 text-white hover:bg-indigo-600"
             }`}
           >
-            {problem.done ? "✓ Solved" : "Mark as solved"}
+            {problem.done ? "✓ Solved" : "Solve"}
           </button>
-          {next && (
-            <button
-              onClick={() => {
-                update.mutate({ problemId: problem.id, sheetId, patch: { done: true } });
-                navigate(`/problem/${next.id}`);
-              }}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-              title="Mark solved and go to the next problem"
-            >
-              Solved → Next
-            </button>
-          )}
         </div>
       </div>
 
-      {/* Docked workspace: Question / Solutions on the left, Code / Notes on the right */}
-      <div className="min-h-0 flex-1 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+      {/* Full-screen workspace with no padding */}
+      <div className="min-h-0 flex-1 overflow-hidden">
         <ProblemWorkspace
           problem={problem}
           statementHtml={statementHtml}
@@ -161,6 +148,20 @@ export default function ProblemView() {
           onNoteDocChange={onNoteDocChange}
         />
       </div>
+
+      {/* Floating bottom-right navigation */}
+      {next && (
+        <button
+          onClick={() => {
+            update.mutate({ problemId: problem.id, sheetId, patch: { done: true } });
+            navigate(`/problem/${next.id}`);
+          }}
+          className="absolute bottom-4 right-4 z-10 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 shadow-lg dark:bg-indigo-500 dark:hover:bg-indigo-600"
+          title="Mark solved and go to next (⌘/Ctrl+N)"
+        >
+          Next →
+        </button>
+      )}
     </div>
   );
 }

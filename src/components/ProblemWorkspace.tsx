@@ -52,7 +52,7 @@ const QuestionPanel: FC<IDockviewPanelProps> = () => {
   const slug = c.problem.leetcodeUrl ? leetcodeSlug(c.problem.leetcodeUrl) : undefined;
   const gfg = c.problem.resourceUrl && isGfgArticle(c.problem.resourceUrl) ? c.problem.resourceUrl : "";
   return (
-    <div className="h-full overflow-y-auto bg-white p-4 dark:bg-slate-900">
+    <div className="h-full overflow-y-auto bg-white p-6 dark:bg-slate-900">
       {gfg ? (
         <GfgStatement url={gfg} />
       ) : (

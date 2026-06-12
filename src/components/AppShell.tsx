@@ -115,7 +115,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="flex-1 min-h-0 overflow-hidden mx-auto w-full max-w-[1400px] px-4 pt-6">{children}</main>
+      <main className="flex-1 min-h-0 overflow-hidden w-full">{children}</main>
 
       {/* Mobile bottom navigation */}
       <nav className="shrink-0 h-14 grid grid-cols-2 border-t border-slate-200 bg-white/95 backdrop-blur sm:hidden dark:border-slate-800 dark:bg-slate-950/95">
