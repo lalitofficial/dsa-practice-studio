@@ -81,9 +81,9 @@ export default function ProblemView() {
   const next = siblings && idx >= 0 && idx < siblings.length - 1 ? siblings[idx + 1] : null;
 
   return (
-    <div className="flex h-[calc(100vh-7rem)] flex-col gap-3">
+    <div className="flex h-screen flex-col gap-3 overflow-hidden bg-slate-50 dark:bg-slate-950 pt-14 pb-0 sm:pt-14 sm:pb-0">
       {/* Breadcrumb + prev/next */}
-      <div className="flex items-center justify-between gap-3 text-sm">
+      <div className="flex items-center justify-between gap-3 text-sm px-4 shrink-0">
         <Link to={`/sheet/${sheetId}`} className="truncate text-slate-500 hover:text-indigo-600 dark:text-slate-400">
           ← {problem.unit} <span className="text-slate-300 dark:text-slate-600">/</span> {problem.chapter}
         </Link>
@@ -94,7 +94,7 @@ export default function ProblemView() {
       </div>
 
       {/* Title row */}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 px-4 shrink-0">
         <h1 className="text-xl font-bold sm:text-2xl">{problem.title}</h1>
         <DifficultyBadge value={problem.difficulty} />
         {!problem.leetcodeUrl && (
@@ -149,7 +149,7 @@ export default function ProblemView() {
       </div>
 
       {/* Docked workspace: Question / Solutions on the left, Code / Notes on the right */}
-      <div className="min-h-0 flex-1 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+      <div className="min-h-0 flex-1 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 mx-4 mb-4">
         <ProblemWorkspace
           problem={problem}
           statementHtml={statementHtml}

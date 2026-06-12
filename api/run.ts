@@ -76,6 +76,11 @@ export default withAuth(async ({ req, res }) => {
       signal: d.signal || null,
     });
   } catch (err) {
-    res.status(502).json({ error: "Run failed", detail: String((err as Error)?.message).slice(0, 200) });
+    const msg = String((err as Error)?.message).slice(0, 200);
+    const isRuntimeError = msg.includes("crun") || msg.includes("OCI");
+    res.status(502).json({
+      error: isRuntimeError ? "Execution service temporarily unavailable" : "Run failed",
+      detail: msg,
+    });
   }
 });

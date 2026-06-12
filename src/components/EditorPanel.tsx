@@ -92,6 +92,8 @@ function EditorInner({
   const run = useRunCode();
   const [consoleOpen, setConsoleOpen] = useState(false);
   const [stdin, setStdin] = useState("");
+  const [consoleHeight, setConsoleHeight] = useState(192); // h-48 = 12rem = 192px
+  const resizeRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => localStorage.setItem(FONT_KEY, String(fontSize)), [fontSize]);
   useEffect(() => localStorage.setItem(WRAP_KEY, wrap ? "1" : "0"), [wrap]);
@@ -101,6 +103,47 @@ function EditorInner({
       document.body.style.overflow = "";
     };
   }, [fullscreen]);
+
+  // Keyboard shortcuts: Cmd/Ctrl+J to toggle console
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") {
+        e.preventDefault();
+        setConsoleOpen((o) => !o);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Console resize handler
+  useEffect(() => {
+    if (!consoleOpen || !resizeRef.current) return;
+
+    const handleMouseDown = (e: MouseEvent) => {
+      e.preventDefault();
+      const startY = e.clientY;
+      const startHeight = consoleHeight;
+
+      const handleMouseMove = (moveEvent: MouseEvent) => {
+        const diff = startY - moveEvent.clientY; // negative = dragging up (increasing height)
+        const newHeight = Math.max(100, Math.min(500, startHeight + diff));
+        setConsoleHeight(newHeight);
+      };
+
+      const handleMouseUp = () => {
+        document.removeEventListener("mousemove", handleMouseMove);
+        document.removeEventListener("mouseup", handleMouseUp);
+      };
+
+      document.addEventListener("mousemove", handleMouseMove);
+      document.addEventListener("mouseup", handleMouseUp);
+    };
+
+    const divider = resizeRef.current;
+    divider.addEventListener("mousedown", handleMouseDown);
+    return () => divider.removeEventListener("mousedown", handleMouseDown);
+  }, [consoleOpen, consoleHeight]);
 
   const flush = (l: Language, code: string) => {
     if (code === savedMap[l]) return;
@@ -162,7 +205,7 @@ function EditorInner({
     run.mutate({ language: lang, code: draftsRef.current[lang] ?? value, stdin });
   };
 
-  // Esc exits fullscreen; Cmd/Ctrl+S force-saves (and blocks the browser dialog).
+  // Esc exits fullscreen; Cmd/Ctrl+S force-saves; Cmd/Ctrl+Enter runs code
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && fullscreen) setFullscreen(false);
@@ -191,7 +234,7 @@ function EditorInner({
   const status = save.isPending ? "Saving…" : dirty ? "Unsaved" : "Saved";
 
   const runOutput = run.isError
-    ? (run.error as Error)?.message || "Run failed"
+    ? ((run.error as any)?.detail || (run.error as Error)?.message || "Run failed")
     : run.data
       ? [
           run.data.compileOutput && `# compile\n${run.data.compileOutput}`,
@@ -228,7 +271,7 @@ function EditorInner({
           onClick={runCode}
           disabled={run.isPending}
           className="ml-1 rounded-md bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
-          title="Run (⌘/Ctrl+Enter)"
+          title="Run code (⌘/Ctrl+Enter) • Toggle console (⌘/Ctrl+J)"
         >
           {run.isPending ? "Running…" : "▶ Run"}
         </button>
@@ -289,7 +332,12 @@ function EditorInner({
       </div>
 
       {consoleOpen && (
-        <div className="flex h-48 shrink-0 flex-col border-t border-slate-200 dark:border-slate-800">
+        <div className="flex shrink-0 flex-col border-t border-slate-200 dark:border-slate-800" style={{ height: `${consoleHeight}px` }}>
+          <div
+            ref={resizeRef}
+            className="h-1 shrink-0 cursor-row-resize bg-slate-300 hover:bg-slate-400 dark:bg-slate-700 dark:hover:bg-slate-600 transition-colors"
+            title="Drag to resize console (or use ⌘/Ctrl+J to toggle)"
+          />
           <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-1.5 text-xs dark:border-slate-800">
             <span className="font-semibold text-slate-600 dark:text-slate-300">Console</span>
             {run.isPending && <span className="text-slate-400">running…</span>}
@@ -308,7 +356,7 @@ function EditorInner({
             <button
               onClick={() => setConsoleOpen(false)}
               className="ml-auto text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-              title="Close console"
+              title="Close console (⌘/Ctrl+J)"
             >
               ✕
             </button>
