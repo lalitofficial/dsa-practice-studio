@@ -34,6 +34,7 @@ interface WorkspaceCtx {
   embed: string | null;
   solutionsUrl: string;
   onNoteDocChange: (d: { json: string; text: string }) => void;
+  onUpdateProblem?: (patch: any) => void;
 }
 
 const Ctx = createContext<WorkspaceCtx | null>(null);
@@ -52,20 +53,44 @@ const QuestionPanel: FC<IDockviewPanelProps> = () => {
   const slug = c.problem.leetcodeUrl ? leetcodeSlug(c.problem.leetcodeUrl) : undefined;
   const gfg = c.problem.resourceUrl && isGfgArticle(c.problem.resourceUrl) ? c.problem.resourceUrl : "";
   return (
-    <div className="h-full overflow-y-auto bg-white p-6 dark:bg-slate-900">
-      {gfg ? (
-        <GfgStatement url={gfg} />
-      ) : (
-        <StatementBlock
-          slug={slug}
-          html={c.statementHtml}
-          tags={c.tags}
-          loading={c.statementLoading}
-          premium={c.premium}
-          leetcodeUrl={c.problem.leetcodeUrl}
-          resourceUrl={c.problem.resourceUrl}
-        />
-      )}
+    <div className="h-full flex flex-col bg-white dark:bg-slate-900/50">
+      {/* Problem header */}
+      <div className="shrink-0 border-b border-slate-200 dark:border-slate-800 px-6 py-4 bg-slate-50 dark:bg-slate-800/30">
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">{c.problem.title}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+            c.problem.difficulty === 'Easy'
+              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
+              : c.problem.difficulty === 'Medium'
+              ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
+              : 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300'
+          }`}>
+            {c.problem.difficulty}
+          </span>
+          {!c.problem.leetcodeUrl && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-500/20 dark:text-blue-300">
+              In-app
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Problem statement */}
+      <div className="flex-1 overflow-y-auto p-6 dark:text-slate-100">
+        {gfg ? (
+          <GfgStatement url={gfg} />
+        ) : (
+          <StatementBlock
+            slug={slug}
+            html={c.statementHtml}
+            tags={c.tags}
+            loading={c.statementLoading}
+            premium={c.premium}
+            leetcodeUrl={c.problem.leetcodeUrl}
+            resourceUrl={c.problem.resourceUrl}
+          />
+        )}
+      </div>
     </div>
   );
 };
@@ -135,9 +160,9 @@ const SolutionsPanel: FC<IDockviewPanelProps> = () => {
   const c = useWorkspace();
   const p = c.problem;
   const linkCls =
-    "rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800";
+    "rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors";
   return (
-    <div className="h-full space-y-3 overflow-y-auto bg-white p-4 dark:bg-slate-900">
+    <div className="h-full space-y-4 overflow-y-auto bg-white dark:bg-slate-900/50 p-6 dark:text-slate-100">
       <p className="text-sm text-slate-500 dark:text-slate-400">
         Walkthrough &amp; references. Try solving first, then check here.
       </p>
@@ -178,7 +203,7 @@ const SolutionsPanel: FC<IDockviewPanelProps> = () => {
 const CodePanel: FC<IDockviewPanelProps> = () => {
   const c = useWorkspace();
   return (
-    <div className="h-full bg-white dark:bg-slate-900 p-0">
+    <div className="h-full bg-slate-900 dark:bg-slate-950 p-0">
       <EditorPanel key={c.problem.id} problemId={c.problem.id} leetcodeUrl={c.problem.leetcodeUrl} />
     </div>
   );
@@ -187,7 +212,7 @@ const CodePanel: FC<IDockviewPanelProps> = () => {
 const NotesPanel: FC<IDockviewPanelProps> = () => {
   const c = useWorkspace();
   return (
-    <div className="h-full bg-white dark:bg-slate-900">
+    <div className="h-full bg-white dark:bg-slate-900/50">
       <NoteBlocks
         key={c.problem.id}
         docValue={c.problem.noteDoc}

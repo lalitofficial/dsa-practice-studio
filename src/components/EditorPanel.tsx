@@ -254,15 +254,15 @@ function EditorInner({
     "rounded-md px-2 py-1 text-xs font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300";
 
   const panel = (
-    <div className="flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex flex-nowrap items-center gap-2 border-b border-slate-200 px-3 py-2 dark:border-slate-800 overflow-x-auto shrink-0 bg-slate-50 dark:bg-slate-800/50">
+    <div className="flex h-full flex-col overflow-hidden bg-white dark:bg-slate-900">
+      <div className="flex flex-nowrap items-center gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800 overflow-x-auto shrink-0 bg-slate-50 dark:bg-slate-800/50">
         {/* Language selector - prominent like HackerRank */}
         <div className="flex items-center gap-2">
-          <label className="text-xs font-semibold text-slate-600 dark:text-slate-400 whitespace-nowrap">Lang:</label>
+          <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">Language</span>
           <select
             value={lang}
             onChange={(e) => switchLang(e.target.value as Language)}
-            className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-400 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
+            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-400/30 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:focus:ring-indigo-400/20"
             title="Select programming language"
           >
             {LANG_ORDER.map((l) => (
@@ -277,23 +277,27 @@ function EditorInner({
         <button
           onClick={runCode}
           disabled={run.isPending}
-          className="ml-1 flex items-center gap-1.5 rounded-md bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60 transition-colors"
+          className="ml-2 flex items-center gap-2 rounded-md bg-emerald-600 px-5 py-2 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-60 transition-colors shadow-md hover:shadow-lg"
           title="Run code (⌘/Ctrl+Enter) • Toggle console (⌘/Ctrl+J)"
         >
           {run.isPending ? (
             <>
-              <span className="animate-spin">⟳</span>
-              Running…
+              <svg className="w-4 h-4 animate-spin" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5z"/>
+              </svg>
+              <span className="hidden sm:inline">{run.isPending ? "Running…" : "Run Code"}</span>
             </>
           ) : (
             <>
-              ▶
+              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z"/>
+              </svg>
               <span className="hidden sm:inline">Run Code</span>
             </>
           )}
         </button>
 
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto flex items-center gap-2">
           <button onClick={() => setFontSize((s) => Math.max(11, s - 1))} className={action} title="Smaller font">
             A−
           </button>
