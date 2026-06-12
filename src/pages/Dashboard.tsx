@@ -1,6 +1,8 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useUser } from "@clerk/react";
-import { useSheets } from "../lib/api";
+import { useCommunitySheets, useSheets, useSubscribeSheet } from "../lib/api";
+import { SheetImportModal } from "../components/SheetImport";
 import { CenteredMessage, EmptyState, ProgressRing, Spinner } from "../components/ui";
 
 function resumeTarget(): { id: string; title: string; sheetId: string } | null {
@@ -15,6 +17,14 @@ function resumeTarget(): { id: string; title: string; sheetId: string } | null {
 export default function Dashboard() {
   const { user } = useUser();
   const { data: sheets, isLoading, isError } = useSheets();
+  const [importOpen, setImportOpen] = useState(false);
+
+  // Command palette "New sheet…" lands here via this event.
+  useEffect(() => {
+    const onNew = () => setImportOpen(true);
+    window.addEventListener("dsa:new-sheet", onNew);
+    return () => window.removeEventListener("dsa:new-sheet", onNew);
+  }, []);
 
   if (isLoading) {
     return (
@@ -27,7 +37,20 @@ export default function Dashboard() {
     return <EmptyState title="Couldn't load your tracks" hint="Check your connection and try again." />;
   }
   if (!sheets || sheets.length === 0) {
-    return <EmptyState title="No sheets yet" hint="Run the migration to load the curated content." />;
+    return (
+      <>
+        <EmptyState title="No sheets yet" hint="Create your own sheet or import one to get started." />
+        <div className="flex justify-center">
+          <button
+            onClick={() => setImportOpen(true)}
+            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+          >
+            + New sheet
+          </button>
+        </div>
+        {importOpen && <SheetImportModal onClose={() => setImportOpen(false)} />}
+      </>
+    );
   }
 
   const total = sheets.reduce((acc, s) => acc + s.total, 0);
@@ -67,9 +90,17 @@ export default function Dashboard() {
       )}
 
       <section>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-          Your tracks
-        </h2>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            Your tracks
+          </h2>
+          <button
+            onClick={() => setImportOpen(true)}
+            className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition-colors"
+          >
+            + New sheet
+          </button>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           {sheets.map((s) => {
             const pct = s.total ? (s.done / s.total) * 100 : 0;
@@ -96,6 +127,62 @@ export default function Dashboard() {
           })}
         </div>
       </section>
+
+      <CommunitySection mySheetIds={new Set(sheets.map((s) => s.id))} />
+
+      {importOpen && <SheetImportModal onClose={() => setImportOpen(false)} />}
     </div>
+  );
+}
+
+/** Public sheets shared by other users — add them to your tracks with one click. */
+function CommunitySection({ mySheetIds }: { mySheetIds: Set<string> }) {
+  const { data: community } = useCommunitySheets();
+  const subscribe = useSubscribeSheet();
+  const visible = community?.filter((c) => !c.mine) ?? [];
+  if (visible.length === 0) return null;
+
+  return (
+    <section>
+      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        Community sheets
+      </h2>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {visible.map((c) => {
+          const added = c.subscribed || mySheetIds.has(c.id);
+          return (
+            <div
+              key={c.id}
+              className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+            >
+              <div className="min-w-0 flex-1">
+                {added ? (
+                  <Link
+                    to={`/sheet/${c.id}`}
+                    className="block truncate text-sm font-semibold hover:text-indigo-600 dark:hover:text-indigo-400"
+                  >
+                    {c.label}
+                  </Link>
+                ) : (
+                  <span className="block truncate text-sm font-semibold">{c.label}</span>
+                )}
+                <span className="text-xs text-slate-500 dark:text-slate-400">{c.total} problems · shared</span>
+              </div>
+              <button
+                onClick={() => subscribe.mutate({ sheetId: c.id, action: added ? "unsubscribe" : "subscribe" })}
+                disabled={subscribe.isPending}
+                className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                  added
+                    ? "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700"
+                    : "bg-indigo-600 text-white hover:bg-indigo-700"
+                }`}
+              >
+                {added ? "Added ✓" : "+ Add"}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }

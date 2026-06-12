@@ -9,7 +9,15 @@ import { java } from "@codemirror/lang-java";
 import { javascript } from "@codemirror/lang-javascript";
 import { githubDark, githubLight } from "@uiw/codemirror-theme-github";
 import { ApiError, useRunCode, useSaveSolution, useSolutions } from "../lib/api";
-import { explainError, listOllamaModels, ollamaUrl, setStoredModel, storedModel, warmOllama } from "../lib/ollama";
+import {
+  explainError,
+  listOllamaModels,
+  ollamaUrl,
+  reviewCode,
+  setStoredModel,
+  storedModel,
+  warmOllama,
+} from "../lib/ollama";
 import { useTheme } from "../lib/theme";
 import { Spinner } from "./ui";
 import type { Language } from "../lib/types";
@@ -49,16 +57,16 @@ function starterFor(lang: Language) {
   return LANGS[lang].starter;
 }
 
-export function EditorPanel({
-  problemId,
-  leetcodeUrl,
-  onAccepted,
-}: {
+interface EditorPanelProps {
   problemId: string;
   leetcodeUrl?: string;
   onAccepted?: () => void;
-}) {
-  const { data: solutions, isLoading } = useSolutions(problemId);
+  problemTitle?: string;
+  problemStatement?: string;
+}
+
+export function EditorPanel(props: EditorPanelProps) {
+  const { data: solutions, isLoading } = useSolutions(props.problemId);
   if (isLoading || !solutions) {
     return (
       <div className="grid h-full place-items-center rounded-xl border border-slate-200 dark:border-slate-800">
@@ -66,9 +74,7 @@ export function EditorPanel({
       </div>
     );
   }
-  return (
-    <EditorInner problemId={problemId} leetcodeUrl={leetcodeUrl} initial={solutions} onAccepted={onAccepted} />
-  );
+  return <EditorInner {...props} initial={solutions} />;
 }
 
 function EditorInner({
@@ -76,12 +82,9 @@ function EditorInner({
   leetcodeUrl,
   initial,
   onAccepted,
-}: {
-  problemId: string;
-  leetcodeUrl?: string;
-  initial: Record<string, string>;
-  onAccepted?: () => void;
-}) {
+  problemTitle,
+  problemStatement,
+}: EditorPanelProps & { initial: Record<string, string> }) {
   const { isDark } = useTheme();
   const save = useSaveSolution();
 
@@ -104,7 +107,7 @@ function EditorInner({
   const [consoleHeight, setConsoleHeight] = useState(240); // Increased for split view
   const [showHelp, setShowHelp] = useState(false);
   const [verdict, setVerdict] = useState<null | "accepted" | "failed">(null);
-  const [aiOpen, setAiOpen] = useState(false);
+  const [aiMode, setAiMode] = useState<null | "explain" | "review">(null);
   const resizeRef = useRef<HTMLDivElement>(null);
   const consoleResizeRef = useRef<HTMLDivElement>(null);
   const [splitRatio, setSplitRatio] = useState(0.5); // 50/50 split
@@ -248,7 +251,7 @@ function EditorInner({
   const runCode = () => {
     if (run.isPending) return;
     setVerdict(null);
-    setAiOpen(false);
+    setAiMode(null);
     setConsoleOpen(true);
     run.mutate({ language: lang, code: draftsRef.current[lang] ?? value, stdin });
   };
@@ -259,7 +262,7 @@ function EditorInner({
     const code = draftsRef.current[lang] ?? value;
     flush(lang, code);
     setVerdict(null);
-    setAiOpen(false);
+    setAiMode(null);
     setConsoleOpen(true);
     run.mutate(
       { language: lang, code, stdin },
@@ -508,13 +511,25 @@ function EditorInner({
               )}
             </div>
             <div className="flex items-center gap-2">
-              {failed && !aiOpen && (
+              {failed && aiMode !== "explain" && (
                 <button
-                  onClick={() => setAiOpen(true)}
+                  onClick={() => setAiMode("explain")}
                   className="rounded bg-indigo-100 px-2 py-0.5 font-semibold text-indigo-700 hover:bg-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25 transition-colors"
                   title="Explain this error with your local Ollama model"
                 >
                   ✨ Explain
+                </button>
+              )}
+              {aiMode !== "review" && (
+                <button
+                  onClick={() => {
+                    warmOllama();
+                    setAiMode("review");
+                  }}
+                  className="rounded bg-slate-100 px-2 py-0.5 font-semibold text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition-colors"
+                  title="AI judge: correctness, complexity, edge cases (local Ollama)"
+                >
+                  ✨ Review
                 </button>
               )}
               <button
@@ -527,12 +542,16 @@ function EditorInner({
             </div>
           </div>
 
-          {aiOpen ? (
-            <ExplainPane
+          {aiMode ? (
+            <AiPane
+              key={aiMode}
+              mode={aiMode}
               language={lang}
               code={draftsRef.current[lang] ?? value}
               output={runOutput}
-              onClose={() => setAiOpen(false)}
+              problemTitle={problemTitle}
+              problemStatement={problemStatement}
+              onClose={() => setAiMode(null)}
             />
           ) : (
           /* Split panel: Input | Output */
@@ -621,19 +640,26 @@ function EditorInner({
 }
 
 /**
- * Explains the current error using the user's local Ollama daemon.
- * Lists installed models from /api/tags, remembers the chosen one, renders the
- * answer as markdown. Replaces the Input/Output split while open.
+ * Local-AI pane: explains the current error or reviews the solution (judge
+ * mode) using the user's own Ollama daemon. Lists installed models from
+ * /api/tags, remembers the chosen one, renders the streamed answer as
+ * markdown. Replaces the Input/Output split while open.
  */
-function ExplainPane({
+function AiPane({
+  mode,
   language,
   code,
   output,
+  problemTitle,
+  problemStatement,
   onClose,
 }: {
+  mode: "explain" | "review";
   language: string;
   code: string;
   output: string;
+  problemTitle?: string;
+  problemStatement?: string;
   onClose: () => void;
 }) {
   const [models, setModels] = useState<string[]>([]);
@@ -655,12 +681,17 @@ function ExplainPane({
     const seq = ++requestSeq.current;
     setText("");
     setState({ status: "loading" });
+    const onChunk = (t: string) => {
+      if (requestSeq.current !== seq) return;
+      setText(t);
+      setState({ status: "streaming" });
+    };
     try {
-      await explainError({ model: m, language, code, output }, (t) => {
-        if (requestSeq.current !== seq) return;
-        setText(t);
-        setState({ status: "streaming" });
-      });
+      if (mode === "review") {
+        await reviewCode({ model: m, language, code, problemTitle, problemStatement }, onChunk);
+      } else {
+        await explainError({ model: m, language, code, output }, onChunk);
+      }
       if (requestSeq.current === seq) setState({ status: "done" });
     } catch (e) {
       if (requestSeq.current === seq) setState({ status: "error", message: (e as Error).message });
@@ -702,7 +733,9 @@ function ExplainPane({
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="flex shrink-0 items-center gap-2 px-3 py-1.5 text-xs">
-        <span className="font-semibold text-indigo-600 dark:text-indigo-400">✨ AI explanation</span>
+        <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+          {mode === "review" ? "✨ AI code review" : "✨ AI explanation"}
+        </span>
         {models.length > 0 && (
           <select
             value={model}

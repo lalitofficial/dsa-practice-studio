@@ -20,6 +20,12 @@ body {
   scrollbar-width: thin;
 }
 
+/* Visible focus ring for keyboard users (mouse clicks don't trigger it). */
+:focus-visible {
+  outline: 2px solid rgb(99 102 241 / 0.75);
+  outline-offset: 1px;
+}
+
 /* Make CodeMirror fill its container (the @uiw wrapper + the editor itself). */
 .cm-theme,
 .cm-editor {

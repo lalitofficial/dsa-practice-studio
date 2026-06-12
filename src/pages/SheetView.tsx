@@ -1,8 +1,39 @@
 import { useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { useProblems, useSheets, useUpdateProgress } from "../lib/api";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import {
+  useDeleteSheet,
+  useProblems,
+  useSetSheetPublic,
+  useSheets,
+  useSubscribeSheet,
+  useUpdateProgress,
+} from "../lib/api";
 import { CenteredMessage, DifficultyBadge, EmptyState, Spinner } from "../components/ui";
-import type { Problem } from "../lib/types";
+import type { Problem, Sheet, SheetImportFile } from "../lib/types";
+
+/** Downloads the sheet (with the caller's notes) in the import format. */
+function exportSheet(sheet: Sheet | undefined, sheetId: string, problems: Problem[]) {
+  const file: SheetImportFile = {
+    label: sheet?.label ?? sheetId,
+    sourceUrl: sheet?.sourceUrl || undefined,
+    problems: problems.map((p) => ({
+      title: p.title,
+      unit: p.unit,
+      chapter: p.chapter,
+      difficulty: p.difficulty || undefined,
+      leetcodeUrl: p.leetcodeUrl || undefined,
+      youtubeUrl: p.youtubeUrl || undefined,
+      resourceUrl: p.resourceUrl || undefined,
+      note: p.note || undefined,
+    })),
+  };
+  const blob = new Blob([JSON.stringify(file, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${(sheet?.label ?? sheetId).replace(/[^\w-]+/g, "-").toLowerCase()}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
 
 type StatusFilter = "all" | "todo" | "done";
 type DiffFilter = "all" | "easy" | "medium" | "hard";
@@ -12,6 +43,10 @@ export default function SheetView() {
   const { data: problems, isLoading, isError } = useProblems(sheetId);
   const { data: sheets } = useSheets();
   const sheet = sheets?.find((s) => s.id === sheetId);
+  const navigate = useNavigate();
+  const setPublic = useSetSheetPublic();
+  const del = useDeleteSheet();
+  const subscribe = useSubscribeSheet();
 
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
@@ -69,7 +104,7 @@ export default function SheetView() {
           ← All tracks
         </Link>
         <div className="mt-2 flex items-end justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold">{sheet?.label ?? sheetId}</h1>
             {sheet?.sourceUrl && (
               <a
@@ -80,6 +115,50 @@ export default function SheetView() {
               >
                 Source ↗
               </a>
+            )}
+            <button
+              onClick={() => problems && exportSheet(sheet, sheetId!, problems)}
+              className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700"
+              title="Download this sheet (with your notes) as importable JSON"
+            >
+              Export
+            </button>
+            {sheet?.mine && (
+              <>
+                <button
+                  onClick={() => setPublic.mutate({ id: sheet.id, public: !sheet.isPublic })}
+                  disabled={setPublic.isPending}
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors ${
+                    sheet.isPublic
+                      ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300"
+                      : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700"
+                  }`}
+                  title={sheet.isPublic ? "Shared in Community — click to make private" : "Private — click to share in Community"}
+                >
+                  {sheet.isPublic ? "Public" : "Private"}
+                </button>
+                <button
+                  onClick={() => {
+                    if (window.confirm(`Delete "${sheet.label}" and all its problems? This can't be undone.`))
+                      del.mutate(sheet.id, { onSuccess: () => navigate("/") });
+                  }}
+                  disabled={del.isPending}
+                  className="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-medium text-rose-600 hover:bg-rose-100 dark:bg-rose-500/10 dark:text-rose-400 dark:hover:bg-rose-500/20"
+                >
+                  Delete
+                </button>
+              </>
+            )}
+            {sheet?.subscribed && !sheet.mine && (
+              <button
+                onClick={() =>
+                  subscribe.mutate({ sheetId: sheet.id, action: "unsubscribe" }, { onSuccess: () => navigate("/") })
+                }
+                className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700"
+                title="Remove this community sheet from your tracks (your progress is kept)"
+              >
+                Remove
+              </button>
             )}
           </div>
           <span className="shrink-0 text-sm font-medium text-slate-500 dark:text-slate-400">

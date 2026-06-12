@@ -7,12 +7,14 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import type {
+  CommunitySheet,
   LeetCodeStatement,
   Problem,
   ProgressPatch,
   RevisionItem,
   SearchProblem,
   Sheet,
+  SheetImportFile,
 } from "./types";
 
 export class ApiError extends Error {
@@ -166,7 +168,72 @@ export function useSolutions(problemId: string | undefined) {
   });
 }
 
+export function useCommunitySheets(enabled = true) {
+  const fetcher = useAuthedFetch();
+  return useQuery({
+    queryKey: ["community"],
+    queryFn: () => fetcher<{ sheets: CommunitySheet[] }>("/api/community"),
+    select: (d) => d.sheets,
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
 // ---- Mutations ----
+
+export function useCreateSheet() {
+  const fetcher = useAuthedFetch();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (file: SheetImportFile) =>
+      fetcher<{ id: string }>("/api/sheets", { method: "POST", body: JSON.stringify(file) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["sheets"] });
+      qc.invalidateQueries({ queryKey: ["community"] });
+      qc.invalidateQueries({ queryKey: ["all-problems"] });
+    },
+  });
+}
+
+export function useSetSheetPublic() {
+  const fetcher = useAuthedFetch();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { id: string; public: boolean }) =>
+      fetcher("/api/sheets", { method: "PATCH", body: JSON.stringify(vars) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["sheets"] });
+      qc.invalidateQueries({ queryKey: ["community"] });
+    },
+  });
+}
+
+export function useDeleteSheet() {
+  const fetcher = useAuthedFetch();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      fetcher(`/api/sheets?id=${encodeURIComponent(id)}`, { method: "DELETE" }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["sheets"] });
+      qc.invalidateQueries({ queryKey: ["community"] });
+      qc.invalidateQueries({ queryKey: ["all-problems"] });
+    },
+  });
+}
+
+export function useSubscribeSheet() {
+  const fetcher = useAuthedFetch();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { sheetId: string; action: "subscribe" | "unsubscribe" }) =>
+      fetcher("/api/community", { method: "POST", body: JSON.stringify(vars) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["sheets"] });
+      qc.invalidateQueries({ queryKey: ["community"] });
+    },
+  });
+}
 
 interface ProgressVars {
   problemId: string;

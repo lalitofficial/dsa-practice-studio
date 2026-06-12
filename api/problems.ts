@@ -12,10 +12,16 @@ export default withAuth(async ({ req, res, userId }) => {
   }
   const db = await getDb();
 
-  const [problems, userProblems] = await Promise.all([
+  const [sheetDoc, problems, userProblems] = await Promise.all([
+    db.collection("sheets").findOne({ _id: sheet as never }),
     db.collection("problems").find({ sheetId: sheet }).sort({ order: 1 }).toArray(),
     db.collection("userProblems").find({ userId, sheetId: sheet }).toArray(),
   ]);
+  // Custom sheets are readable by their owner or, when public, by everyone.
+  if (sheetDoc?.ownerId && sheetDoc.ownerId !== userId && !sheetDoc.public) {
+    res.status(403).json({ error: "This sheet is private" });
+    return;
+  }
 
   const up = new Map(userProblems.map((u) => [u.problemId, u]));
 

@@ -45,47 +45,88 @@ export function warmOllama() {
   });
 }
 
-/**
- * Streams the explanation; `onText` receives the accumulated text after each
- * chunk so the UI can render tokens as they arrive. Returns the full text.
- */
-export async function explainError(
-  opts: {
-    model: string;
-    language: string;
-    code: string;
-    output: string;
-  },
+interface ChatMessage {
+  role: "system" | "user";
+  content: string;
+}
+
+/** Streams an explanation of a failed run. Returns the full text. */
+export function explainError(
+  opts: { model: string; language: string; code: string; output: string },
   onText?: (text: string) => void,
 ): Promise<string> {
+  return streamChat(
+    opts.model,
+    [
+      {
+        role: "system",
+        content:
+          "You are a concise programming tutor inside a DSA practice app. " +
+          "Explain the compiler or runtime error in plain language: what went wrong, " +
+          "which line, and the minimal fix. Answer in short markdown (a few bullets). " +
+          "Do not rewrite the whole solution.",
+      },
+      {
+        role: "user",
+        content:
+          `Language: ${opts.language}\n\n` +
+          `My code:\n\`\`\`${opts.language}\n${opts.code.slice(0, 6000)}\n\`\`\`\n\n` +
+          `The run failed with:\n\`\`\`\n${opts.output.slice(0, 3000)}\n\`\`\`\n\n` +
+          `Explain the error and how to fix it.`,
+      },
+    ],
+    onText,
+  );
+}
+
+/** Streams an AI judge review of the current solution. Returns the full text. */
+export function reviewCode(
+  opts: { model: string; language: string; code: string; problemTitle?: string; problemStatement?: string },
+  onText?: (text: string) => void,
+): Promise<string> {
+  const context = [
+    opts.problemTitle && `Problem: ${opts.problemTitle}`,
+    opts.problemStatement && `Statement (excerpt):\n${opts.problemStatement.slice(0, 2500)}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return streamChat(
+    opts.model,
+    [
+      {
+        role: "system",
+        content:
+          "You are a strict but encouraging DSA judge inside a practice app. " +
+          "Review the user's solution in short markdown with these sections: " +
+          "**Verdict** (looks correct / has bugs / incomplete, one line), " +
+          "**Complexity** (time & space, one line), " +
+          "**Issues** (bullets; edge cases or bugs, if any), " +
+          "**Hint** (one nudge to improve — do NOT write the full corrected solution).",
+      },
+      {
+        role: "user",
+        content:
+          (context ? context + "\n\n" : "") +
+          `My ${opts.language} solution:\n\`\`\`${opts.language}\n${opts.code.slice(0, 6000)}\n\`\`\`\n\n` +
+          `Judge it.`,
+      },
+    ],
+    onText,
+  );
+}
+
+async function streamChat(model: string, messages: ChatMessage[], onText?: (text: string) => void): Promise<string> {
   const r = await fetch(`${ollamaUrl()}/api/chat`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     signal: AbortSignal.timeout(180_000),
     body: JSON.stringify({
-      model: opts.model,
+      model,
       stream: true,
       keep_alive: "30m",
       // Short, focused answers generate much faster on local hardware.
       options: { num_predict: 400, temperature: 0.3, num_ctx: 4096 },
-      messages: [
-        {
-          role: "system",
-          content:
-            "You are a concise programming tutor inside a DSA practice app. " +
-            "Explain the compiler or runtime error in plain language: what went wrong, " +
-            "which line, and the minimal fix. Answer in short markdown (a few bullets). " +
-            "Do not rewrite the whole solution.",
-        },
-        {
-          role: "user",
-          content:
-            `Language: ${opts.language}\n\n` +
-            `My code:\n\`\`\`${opts.language}\n${opts.code.slice(0, 6000)}\n\`\`\`\n\n` +
-            `The run failed with:\n\`\`\`\n${opts.output.slice(0, 3000)}\n\`\`\`\n\n` +
-            `Explain the error and how to fix it.`,
-        },
-      ],
+      messages,
     }),
   });
   if (!r.ok || !r.body) throw new Error(`Ollama responded ${r.status}: ${(await r.text()).slice(0, 150)}`);

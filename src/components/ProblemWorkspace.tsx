@@ -235,6 +235,13 @@ const SolutionsPanel: FC<IDockviewPanelProps> = () => {
 
 const CodePanel: FC<IDockviewPanelProps> = () => {
   const c = useWorkspace();
+  // Plain-text statement excerpt for the AI judge (statementHtml is sanitized).
+  const statementText = useMemo(() => {
+    if (!c.statementHtml) return "";
+    const div = document.createElement("div");
+    div.innerHTML = c.statementHtml;
+    return (div.textContent || "").replace(/\s+/g, " ").trim().slice(0, 2500);
+  }, [c.statementHtml]);
   return (
     <div className="h-full bg-slate-900 dark:bg-slate-950 p-0">
       <EditorPanel
@@ -242,6 +249,8 @@ const CodePanel: FC<IDockviewPanelProps> = () => {
         problemId={c.problem.id}
         leetcodeUrl={c.problem.leetcodeUrl}
         onAccepted={c.onAccepted}
+        problemTitle={c.problem.title}
+        problemStatement={statementText}
       />
     </div>
   );

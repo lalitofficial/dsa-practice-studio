@@ -5,6 +5,41 @@ export interface Sheet {
   total: number;
   done: number;
   sourceUrl?: string;
+  /** true for user-created sheets (curated sheets have no owner) */
+  custom?: boolean;
+  /** the caller owns this sheet */
+  mine?: boolean;
+  isPublic?: boolean;
+  /** the caller added this community sheet to their tracks */
+  subscribed?: boolean;
+}
+
+export interface CommunitySheet {
+  id: string;
+  label: string;
+  total: number;
+  sourceUrl?: string;
+  mine: boolean;
+  subscribed: boolean;
+}
+
+/** The sheet import/export format (also produced by Export on a sheet). */
+export interface SheetImportProblem {
+  title: string;
+  unit?: string;
+  chapter?: string;
+  difficulty?: string;
+  leetcodeUrl?: string;
+  youtubeUrl?: string;
+  resourceUrl?: string;
+  statement?: string;
+  note?: string;
+}
+export interface SheetImportFile {
+  label: string;
+  public?: boolean;
+  sourceUrl?: string;
+  problems: SheetImportProblem[];
 }
 
 export interface Problem {

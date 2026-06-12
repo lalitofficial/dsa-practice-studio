@@ -17,6 +17,12 @@ export default withAuth(async ({ req, res, userId }) => {
     res.status(404).json({ error: "Problem not found" });
     return;
   }
+  // Custom sheets are readable by their owner or, when public, by everyone.
+  const sheetDoc = await db.collection("sheets").findOne({ _id: p.sheetId as never });
+  if (sheetDoc?.ownerId && sheetDoc.ownerId !== userId && !sheetDoc.public) {
+    res.status(403).json({ error: "This sheet is private" });
+    return;
+  }
   const u = await db.collection("userProblems").findOne({ userId, problemId });
 
   res.json({
