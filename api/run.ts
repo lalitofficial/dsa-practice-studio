@@ -17,13 +17,29 @@ interface RunResult {
 
 type Runner = (code: string, stdin: string) => Promise<RunResult>;
 
+// Strip ANSI escape sequences (colors, erase-line) from tool output — some
+// runners colorize unconditionally and the console renders them as garbage.
+// eslint-disable-next-line no-control-regex
+const ANSI = /\u001b\[[0-?]*[ -/]*[@-~]/g;
+function stripAnsi(r: RunResult): RunResult {
+  return {
+    ...r,
+    compileOutput: r.compileOutput.replace(ANSI, ""),
+    stdout: r.stdout.replace(ANSI, ""),
+    stderr: r.stderr.replace(ANSI, ""),
+    output: r.output.replace(ANSI, ""),
+  };
+}
+
 // ---- Godbolt (compiler-explorer.com) ----
 
 const GODBOLT = "https://godbolt.org/api";
 
 // Pinned IDs; Godbolt keeps old compilers around indefinitely.
+// -fdiagnostics-color=never: Godbolt forces color=always, which fills the
+// console with ANSI escape garbage; later flags win so this overrides it.
 const GODBOLT_COMPILER: Record<string, { id: string; lang: string; args: string }> = {
-  cpp: { id: "g132", lang: "c++", args: "-O0 -std=gnu++17" }, // -O0 = much faster compile
+  cpp: { id: "g132", lang: "c++", args: "-O0 -std=gnu++17 -fdiagnostics-color=never" }, // -O0 = much faster compile
   python: { id: "python313", lang: "python", args: "" },
   java: { id: "java2501", lang: "java", args: "" },
   javascript: { id: "v8trunk", lang: "javascript", args: "" },
@@ -165,7 +181,7 @@ export default withAuth(async ({ req, res }) => {
   const errors: string[] = [];
   for (const run of runnersFor(language)) {
     try {
-      res.json(await run(code, stdin));
+      res.json(stripAnsi(await run(code, stdin)));
       return;
     } catch (err) {
       errors.push(String((err as Error)?.message).slice(0, 140));

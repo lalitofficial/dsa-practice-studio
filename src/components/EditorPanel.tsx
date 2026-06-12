@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import DOMPurify from "dompurify";
+import { marked } from "marked";
 import CodeMirror from "@uiw/react-codemirror";
 import { EditorView } from "@codemirror/view";
 import { python } from "@codemirror/lang-python";
@@ -7,6 +9,7 @@ import { java } from "@codemirror/lang-java";
 import { javascript } from "@codemirror/lang-javascript";
 import { githubDark, githubLight } from "@uiw/codemirror-theme-github";
 import { ApiError, useRunCode, useSaveSolution, useSolutions } from "../lib/api";
+import { explainError, listOllamaModels, ollamaUrl, setStoredModel, storedModel } from "../lib/ollama";
 import { useTheme } from "../lib/theme";
 import { Spinner } from "./ui";
 import type { Language } from "../lib/types";
@@ -101,6 +104,7 @@ function EditorInner({
   const [consoleHeight, setConsoleHeight] = useState(240); // Increased for split view
   const [showHelp, setShowHelp] = useState(false);
   const [verdict, setVerdict] = useState<null | "accepted" | "failed">(null);
+  const [aiOpen, setAiOpen] = useState(false);
   const resizeRef = useRef<HTMLDivElement>(null);
   const consoleResizeRef = useRef<HTMLDivElement>(null);
   const [splitRatio, setSplitRatio] = useState(0.5); // 50/50 split
@@ -244,6 +248,7 @@ function EditorInner({
   const runCode = () => {
     if (run.isPending) return;
     setVerdict(null);
+    setAiOpen(false);
     setConsoleOpen(true);
     run.mutate({ language: lang, code: draftsRef.current[lang] ?? value, stdin });
   };
@@ -254,6 +259,7 @@ function EditorInner({
     const code = draftsRef.current[lang] ?? value;
     flush(lang, code);
     setVerdict(null);
+    setAiOpen(false);
     setConsoleOpen(true);
     run.mutate(
       { language: lang, code, stdin },
@@ -494,16 +500,35 @@ function EditorInner({
                 </span>
               )}
             </div>
-            <button
-              onClick={() => setConsoleOpen(false)}
-              className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-              title="Close console (⌘/Ctrl+J)"
-            >
-              ✕
-            </button>
+            <div className="flex items-center gap-2">
+              {!run.isPending && (run.isError || (run.data != null && run.data.code !== 0)) && !aiOpen && (
+                <button
+                  onClick={() => setAiOpen(true)}
+                  className="rounded bg-indigo-100 px-2 py-0.5 font-semibold text-indigo-700 hover:bg-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25 transition-colors"
+                  title="Explain this error with your local Ollama model"
+                >
+                  ✨ Explain
+                </button>
+              )}
+              <button
+                onClick={() => setConsoleOpen(false)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                title="Close console (⌘/Ctrl+J)"
+              >
+                ✕
+              </button>
+            </div>
           </div>
 
-          {/* Split panel: Input | Output */}
+          {aiOpen ? (
+            <ExplainPane
+              language={lang}
+              code={draftsRef.current[lang] ?? value}
+              output={runOutput}
+              onClose={() => setAiOpen(false)}
+            />
+          ) : (
+          /* Split panel: Input | Output */
           <div className="flex min-h-0 flex-1 overflow-hidden">
             {/* Input panel */}
             <div className="flex flex-col overflow-hidden" style={{ width: `${splitRatio * 100}%` }}>
@@ -535,6 +560,7 @@ function EditorInner({
               </pre>
             </div>
           </div>
+          )}
         </div>
       )}
     </div>
@@ -584,6 +610,122 @@ function EditorInner({
         <div className="h-full">{panel}</div>
       )}
     </>
+  );
+}
+
+/**
+ * Explains the current error using the user's local Ollama daemon.
+ * Lists installed models from /api/tags, remembers the chosen one, renders the
+ * answer as markdown. Replaces the Input/Output split while open.
+ */
+function ExplainPane({
+  language,
+  code,
+  output,
+  onClose,
+}: {
+  language: string;
+  code: string;
+  output: string;
+  onClose: () => void;
+}) {
+  const [models, setModels] = useState<string[]>([]);
+  const [model, setModel] = useState<string>(storedModel);
+  const [state, setState] = useState<
+    { status: "loading" } | { status: "done"; html: string } | { status: "error"; message: string }
+  >({ status: "loading" });
+
+  const explain = async (m: string) => {
+    setState({ status: "loading" });
+    try {
+      const text = await explainError({ model: m, language, code, output });
+      const html = DOMPurify.sanitize(await marked.parse(text));
+      setState({ status: "done", html });
+    } catch (e) {
+      setState({ status: "error", message: (e as Error).message });
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const list = await listOllamaModels();
+        if (cancelled) return;
+        if (list.length === 0) {
+          setState({ status: "error", message: "No models installed. Run e.g. `ollama pull llama3.2` first." });
+          return;
+        }
+        setModels(list);
+        const chosen = list.includes(storedModel()) ? storedModel() : list[0];
+        setModel(chosen);
+        setStoredModel(chosen);
+        explain(chosen);
+      } catch {
+        if (!cancelled) {
+          setState({
+            status: "error",
+            message:
+              `Couldn't reach Ollama at ${ollamaUrl()}. Make sure it's running (\`ollama serve\`). ` +
+              `If this app isn't on localhost, start Ollama with OLLAMA_ORIGINS set to this site's origin.`,
+          });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="flex shrink-0 items-center gap-2 px-3 py-1.5 text-xs">
+        <span className="font-semibold text-indigo-600 dark:text-indigo-400">✨ AI explanation</span>
+        {models.length > 0 && (
+          <select
+            value={model}
+            onChange={(e) => {
+              setModel(e.target.value);
+              setStoredModel(e.target.value);
+              explain(e.target.value);
+            }}
+            className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 outline-none dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
+            title="Ollama model"
+          >
+            {models.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+        )}
+        <span className="text-slate-400 text-[10px]">local · {ollamaUrl().replace(/^https?:\/\//, "")}</span>
+        <button
+          onClick={onClose}
+          className="ml-auto rounded px-1.5 py-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300"
+          title="Back to console"
+        >
+          ← Console
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-auto bg-white px-4 py-2 dark:bg-slate-900">
+        {state.status === "loading" && (
+          <div className="flex items-center gap-2 py-2 text-xs text-slate-500 dark:text-slate-400">
+            <Spinner className="size-4" /> Asking {model || "Ollama"}…
+          </div>
+        )}
+        {state.status === "error" && (
+          <p className="py-2 text-xs leading-relaxed text-rose-600 dark:text-rose-400">{state.message}</p>
+        )}
+        {state.status === "done" && (
+          <div
+            className="md-rich text-[13px] leading-relaxed text-slate-700 dark:text-slate-300"
+            dangerouslySetInnerHTML={{ __html: state.html }}
+          />
+        )}
+      </div>
+    </div>
   );
 }
 
