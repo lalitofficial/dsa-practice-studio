@@ -320,11 +320,12 @@ function EditorInner({
 
   const panel = (
     <div className="flex h-full flex-col overflow-hidden bg-white dark:bg-slate-900">
-      <div className="flex flex-nowrap items-center gap-2 border-b border-slate-200 px-3 py-2 dark:border-slate-800 overflow-x-auto shrink-0 bg-slate-50 dark:bg-slate-800/50">
+      <div className="flex flex-nowrap items-center gap-1 border-b border-slate-200 px-2 py-1.5 dark:border-slate-800 overflow-x-auto shrink-0 bg-slate-50 dark:bg-slate-800/50">
+        {/* Borderless language dropdown, LeetCode style */}
         <select
           value={lang}
           onChange={(e) => switchLang(e.target.value as Language)}
-          className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-400/30 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:focus:ring-indigo-400/20"
+          className="rounded-md bg-transparent px-1.5 py-1 text-xs font-medium text-slate-600 outline-none hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-700/60 cursor-pointer"
           title="Programming language"
         >
           {LANG_ORDER.map((l) => (
@@ -334,41 +335,34 @@ function EditorInner({
           ))}
         </select>
 
-        {/* Run button - compact */}
+        <div className="mx-1 h-4 w-px bg-slate-300 dark:bg-slate-700" />
+
+        {/* Run: neutral. Submit: green (LeetCode convention). */}
         <button
           onClick={runCode}
           disabled={run.isPending}
-          className="ml-2 flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60 transition-colors"
+          className="flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-200/60 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-700/60 transition-colors"
           title="Run code (⌘/Ctrl+Enter)"
         >
           {run.isPending ? (
-            <>
-              <svg className="w-3 h-3 animate-spin" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5z"/>
-              </svg>
-              <span className="hidden sm:inline text-xs">Running</span>
-            </>
+            <span className="inline-block size-3 animate-spin rounded-full border-2 border-slate-400 border-t-transparent" />
           ) : (
-            <>
-              <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M8 5v14l11-7z"/>
-              </svg>
-              <span className="hidden sm:inline">Run</span>
-            </>
+            <svg className="size-3" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M8 5v14l11-7z" />
+            </svg>
           )}
+          Run
         </button>
-
-        {/* Submit = save + run + mark solved on success */}
         <button
           onClick={submitCode}
           disabled={run.isPending}
-          className="ml-1 flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 transition-colors"
+          className="flex items-center gap-1.5 rounded-md bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-200 disabled:opacity-50 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25 transition-colors"
           title="Save and run — exit code 0 marks the problem solved"
         >
-          <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
-            <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/>
+          <svg className="size-3" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+            <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          <span className="hidden sm:inline">Submit</span>
+          Submit
         </button>
 
         <div className="ml-auto flex items-center gap-2">
@@ -493,8 +487,8 @@ function EditorInner({
           <div className="flex min-h-0 flex-1 overflow-hidden">
             {/* Input panel */}
             <div className="flex flex-col overflow-hidden" style={{ width: `${splitRatio * 100}%` }}>
-              <div className="border-b border-slate-200 dark:border-slate-800 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 shrink-0">
-                Input (stdin)
+              <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400 shrink-0">
+                Input
               </div>
               <textarea
                 value={stdin}
@@ -513,8 +507,8 @@ function EditorInner({
 
             {/* Output panel */}
             <div className="flex flex-col overflow-hidden" style={{ width: `${(1 - splitRatio) * 100}%` }}>
-              <div className="border-b border-slate-200 dark:border-slate-800 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 shrink-0">
-                Output (stdout)
+              <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400 shrink-0">
+                Output
               </div>
               <pre className="min-h-0 flex-1 overflow-auto bg-white p-3 font-mono text-xs text-slate-700 dark:bg-slate-900 dark:text-slate-300 whitespace-pre-wrap break-words">
                 {runOutput || "(no output)"}

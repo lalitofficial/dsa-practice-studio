@@ -53,70 +53,74 @@ const LAYOUT_KEY = "dsa-dock-v4"; // Optimized for HackerRank/LeetCode hybrid
 
 // ---- panels ----
 
+// LeetCode difficulty palette: colored text on a neutral chip.
+const DIFF_TEXT: Record<string, string> = {
+  Easy: "text-teal-600 dark:text-teal-400",
+  Medium: "text-amber-600 dark:text-amber-400",
+  Hard: "text-rose-600 dark:text-rose-400",
+};
+
 const QuestionPanel: FC<IDockviewPanelProps> = () => {
   const c = useWorkspace();
   const slug = c.problem.leetcodeUrl ? leetcodeSlug(c.problem.leetcodeUrl) : undefined;
   const gfg = c.problem.resourceUrl && isGfgArticle(c.problem.resourceUrl) ? c.problem.resourceUrl : "";
+  const chip =
+    "inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium dark:bg-slate-800";
   return (
-    <div className="h-full flex flex-col bg-white dark:bg-slate-900">
-      {/* Problem header - clean and minimal */}
-      <div className="shrink-0 border-b border-slate-200 dark:border-slate-700 px-6 py-3 space-y-2">
+    <div className="h-full overflow-y-auto bg-white dark:bg-slate-900">
+      {/* Title block scrolls with the statement, like LeetCode */}
+      <div className="px-5 pb-2 pt-4">
         <Link
           to={c.backTo}
-          className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400"
+          className="text-xs text-slate-400 hover:text-indigo-500 dark:text-slate-500 dark:hover:text-indigo-400"
         >
           ← {c.problem.unit}
         </Link>
-        <div className="flex items-start gap-3">
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white flex-1 min-w-0">{c.problem.title}</h1>
+        <div className="mt-1 flex items-center gap-3">
+          <h1 className="min-w-0 flex-1 text-lg font-semibold text-slate-900 dark:text-white">
+            {c.problem.title}
+          </h1>
+          <button
+            onClick={c.onToggleDone}
+            className={`shrink-0 text-xs font-medium transition-colors ${
+              c.problem.done
+                ? "text-emerald-600 hover:text-emerald-500 dark:text-emerald-400"
+                : "text-slate-400 hover:text-emerald-600 dark:text-slate-500 dark:hover:text-emerald-400"
+            }`}
+            title={c.problem.done ? "Click to mark unsolved" : "Click to mark solved"}
+          >
+            {c.problem.done ? "Solved ✓" : "Mark solved"}
+          </button>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <span className={`${chip} ${DIFF_TEXT[c.problem.difficulty] ?? "text-slate-500"}`}>
+            {c.problem.difficulty}
+          </span>
           <button
             onClick={c.onToggleStar}
-            className={`shrink-0 text-xl leading-none transition-colors ${
+            className={`${chip} gap-1 transition-colors ${
               c.problem.starred
-                ? "text-amber-400 hover:text-amber-500"
-                : "text-slate-300 hover:text-amber-400 dark:text-slate-600 dark:hover:text-amber-400"
+                ? "text-amber-500"
+                : "text-slate-500 hover:text-amber-500 dark:text-slate-400"
             }`}
             title={c.problem.starred ? "Unstar" : "Star for revision"}
           >
-            {c.problem.starred ? "★" : "☆"}
+            {c.problem.starred ? "★ Starred" : "☆ Star"}
           </button>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className={`px-2.5 py-0.5 rounded text-xs font-semibold ${
-            c.problem.difficulty === 'Easy'
-              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
-              : c.problem.difficulty === 'Medium'
-              ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300'
-              : 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
-          }`}>
-            {c.problem.difficulty}
-          </span>
           {c.problem.leetcodeUrl && (
             <a
               href={c.problem.leetcodeUrl}
               target="_blank"
               rel="noreferrer"
-              className="px-2.5 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-700 hover:bg-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25 transition-colors"
+              className={`${chip} text-slate-500 hover:text-amber-600 dark:text-slate-400 dark:hover:text-amber-400 transition-colors`}
             >
               LeetCode ↗
             </a>
           )}
-          <button
-            onClick={c.onToggleDone}
-            className={`ml-auto px-2.5 py-0.5 rounded text-xs font-semibold transition-colors ${
-              c.problem.done
-                ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300"
-                : "bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600"
-            }`}
-            title={c.problem.done ? "Mark as not solved" : "Mark as solved"}
-          >
-            {c.problem.done ? "✓ Solved" : "Mark solved"}
-          </button>
         </div>
       </div>
 
-      {/* Problem statement - clean typography */}
-      <div className="flex-1 overflow-y-auto p-6 text-slate-700 dark:text-slate-300">
+      <div className="px-5 pb-8 pt-1 text-slate-700 dark:text-slate-300">
         {gfg ? (
           <GfgStatement url={gfg} />
         ) : (
@@ -202,10 +206,7 @@ const SolutionsPanel: FC<IDockviewPanelProps> = () => {
   const linkCls =
     "rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors";
   return (
-    <div className="h-full space-y-4 overflow-y-auto bg-white dark:bg-slate-900/50 p-6 dark:text-slate-100">
-      <p className="text-sm text-slate-500 dark:text-slate-400">
-        Walkthrough &amp; references. Try solving first, then check here.
-      </p>
+    <div className="h-full space-y-4 overflow-y-auto bg-white dark:bg-slate-900 p-5 dark:text-slate-100">
       {c.embed ? (
         <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
           <VideoFrame embed={c.embed} />
@@ -277,6 +278,9 @@ const components = {
 
 export function ProblemWorkspace(props: WorkspaceCtx) {
   const { isDark } = useTheme();
+  // Gap between groups gives the LeetCode "floating panels" look (with
+  // .dv-groupview rounded corners in index.css).
+  const theme = useMemo(() => ({ ...(isDark ? themeGithubDark : themeGithubLight), gap: 8 }), [isDark]);
 
   const onReady = (event: DockviewReadyEvent) => {
     event.api.onDidLayoutChange(() => {
@@ -324,12 +328,7 @@ export function ProblemWorkspace(props: WorkspaceCtx) {
 
   return (
     <Ctx.Provider value={props}>
-      <DockviewReact
-        className="size-full"
-        components={components}
-        theme={isDark ? themeGithubDark : themeGithubLight}
-        onReady={onReady}
-      />
+      <DockviewReact className="size-full" components={components} theme={theme} onReady={onReady} />
     </Ctx.Provider>
   );
 }

@@ -32,6 +32,16 @@ body {
   outline: none;
 }
 
+/* LeetCode-like floating panels inside the dockview. */
+.dv-groupview {
+  border-radius: 8px;
+  overflow: hidden;
+}
+/* Panels aren't closable — a closed panel can't be reopened from the UI. */
+.dv-default-tab .dv-default-tab-action {
+  display: none;
+}
+
 /* Rendered LeetCode problem statement (sanitized HTML). */
 .lc-statement {
   font-size: 0.925rem;
@@ -80,14 +90,17 @@ body {
   padding-left: 0.75em;
   color: rgb(100 116 139);
 }
+/* Example blocks: LeetCode-style left rule instead of a heavy box. */
 .lc-statement pre {
-  margin: 0.7em 0;
-  padding: 0.75rem;
-  border-radius: 0.5rem;
-  background: rgba(100, 116, 139, 0.14);
+  margin: 0.8em 0;
+  padding: 0.5rem 1rem;
+  border-left: 2px solid rgb(148 163 184 / 0.5);
+  border-radius: 0 0.5rem 0.5rem 0;
+  background: rgb(100 116 139 / 0.08);
   overflow-x: auto;
   white-space: pre-wrap;
   font-size: 0.85em;
+  line-height: 1.7;
 }
 .lc-statement :not(pre) > code {
   padding: 0.1em 0.35em;
