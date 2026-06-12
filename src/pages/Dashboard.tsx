@@ -37,7 +37,7 @@ export default function Dashboard() {
   const last = resumeTarget();
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8">
+    <div className="mx-auto max-w-5xl space-y-8 px-4 py-6 sm:px-6">
       <section className="flex flex-col items-center gap-5 rounded-2xl border border-slate-200 bg-white p-6 sm:flex-row sm:p-8 dark:border-slate-800 dark:bg-slate-900">
         <ProgressRing value={overall} size={104} stroke={10} />
         <div className="text-center sm:text-left">

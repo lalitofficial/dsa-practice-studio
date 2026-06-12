@@ -63,7 +63,7 @@ export default function SheetView() {
     });
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6">
       <div>
         <Link to="/" className="text-sm text-slate-500 hover:text-indigo-600 dark:text-slate-400">
           ← All tracks
@@ -92,7 +92,7 @@ export default function SheetView() {
       </div>
 
       {/* Filters */}
-      <div className="sticky top-14 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/90 p-2 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
+      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/90 p-2 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}

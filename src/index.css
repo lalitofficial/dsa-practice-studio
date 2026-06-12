@@ -34,11 +34,51 @@ body {
 
 /* Rendered LeetCode problem statement (sanitized HTML). */
 .lc-statement {
-  font-size: 0.9rem;
-  line-height: 1.65;
+  font-size: 0.925rem;
+  line-height: 1.7;
 }
 .lc-statement p {
   margin: 0.6em 0;
+}
+.lc-statement h1,
+.lc-statement h2,
+.lc-statement h3,
+.lc-statement h4 {
+  font-weight: 700;
+  margin: 1.1em 0 0.4em;
+  line-height: 1.3;
+}
+.lc-statement h1 {
+  font-size: 1.2rem;
+}
+.lc-statement h2 {
+  font-size: 1.1rem;
+}
+.lc-statement h3 {
+  font-size: 1rem;
+}
+.lc-statement h4 {
+  font-size: 0.95rem;
+}
+.lc-statement table {
+  border-collapse: collapse;
+  margin: 0.75em 0;
+  font-size: 0.875em;
+}
+.lc-statement th,
+.lc-statement td {
+  border: 1px solid rgb(148 163 184 / 0.4);
+  padding: 0.35em 0.7em;
+}
+.lc-statement hr {
+  margin: 1em 0;
+  border-color: rgb(148 163 184 / 0.3);
+}
+.lc-statement blockquote {
+  margin: 0.6em 0;
+  border-left: 3px solid rgb(99 102 241 / 0.5);
+  padding-left: 0.75em;
+  color: rgb(100 116 139);
 }
 .lc-statement pre {
   margin: 0.7em 0;

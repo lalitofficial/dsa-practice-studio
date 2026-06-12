@@ -6,7 +6,7 @@ import { cpp } from "@codemirror/lang-cpp";
 import { java } from "@codemirror/lang-java";
 import { javascript } from "@codemirror/lang-javascript";
 import { githubDark, githubLight } from "@uiw/codemirror-theme-github";
-import { useRunCode, useSaveSolution, useSolutions } from "../lib/api";
+import { ApiError, useRunCode, useSaveSolution, useSolutions } from "../lib/api";
 import { useTheme } from "../lib/theme";
 import { Spinner } from "./ui";
 import type { Language } from "../lib/types";
@@ -49,9 +49,11 @@ function starterFor(lang: Language) {
 export function EditorPanel({
   problemId,
   leetcodeUrl,
+  onAccepted,
 }: {
   problemId: string;
   leetcodeUrl?: string;
+  onAccepted?: () => void;
 }) {
   const { data: solutions, isLoading } = useSolutions(problemId);
   if (isLoading || !solutions) {
@@ -61,17 +63,21 @@ export function EditorPanel({
       </div>
     );
   }
-  return <EditorInner problemId={problemId} leetcodeUrl={leetcodeUrl} initial={solutions} />;
+  return (
+    <EditorInner problemId={problemId} leetcodeUrl={leetcodeUrl} initial={solutions} onAccepted={onAccepted} />
+  );
 }
 
 function EditorInner({
   problemId,
   leetcodeUrl,
   initial,
+  onAccepted,
 }: {
   problemId: string;
   leetcodeUrl?: string;
   initial: Record<string, string>;
+  onAccepted?: () => void;
 }) {
   const { isDark } = useTheme();
   const save = useSaveSolution();
@@ -94,6 +100,7 @@ function EditorInner({
   const [stdin, setStdin] = useState("");
   const [consoleHeight, setConsoleHeight] = useState(240); // Increased for split view
   const [showHelp, setShowHelp] = useState(false);
+  const [verdict, setVerdict] = useState<null | "accepted" | "failed">(null);
   const resizeRef = useRef<HTMLDivElement>(null);
   const consoleResizeRef = useRef<HTMLDivElement>(null);
   const [splitRatio, setSplitRatio] = useState(0.5); // 50/50 split
@@ -202,6 +209,7 @@ function EditorInner({
     flush(lang, draftsRef.current[lang] ?? value);
     localStorage.setItem(LANG_KEY, next);
     setLang(next);
+    setVerdict(null);
     setValue(draftsRef.current[next] ?? savedMap[next] ?? starterFor(next));
   };
 
@@ -234,8 +242,31 @@ function EditorInner({
   };
 
   const runCode = () => {
+    setVerdict(null);
     setConsoleOpen(true);
     run.mutate({ language: lang, code: draftsRef.current[lang] ?? value, stdin });
+  };
+
+  // Submit = save + run; exit code 0 marks the problem solved.
+  const submitCode = () => {
+    const code = draftsRef.current[lang] ?? value;
+    flush(lang, code);
+    setVerdict(null);
+    setConsoleOpen(true);
+    run.mutate(
+      { language: lang, code, stdin },
+      {
+        onSuccess: (d) => {
+          if (d.code === 0) {
+            setVerdict("accepted");
+            onAccepted?.();
+          } else {
+            setVerdict("failed");
+          }
+        },
+        onError: () => setVerdict("failed"),
+      },
+    );
   };
 
   // Esc exits fullscreen; Cmd/Ctrl+S force-saves; Cmd/Ctrl+Enter runs code
@@ -267,7 +298,9 @@ function EditorInner({
   const status = save.isPending ? "Saving…" : dirty ? "Unsaved" : "Saved";
 
   const runOutput = run.isError
-    ? ((run.error as any)?.detail || (run.error as Error)?.message || "Run failed")
+    ? run.error instanceof ApiError
+      ? [run.error.message, run.error.detail].filter(Boolean).join("\n")
+      : (run.error as Error)?.message || "Run failed"
     : run.data
       ? [
           run.data.compileOutput && `# compile\n${run.data.compileOutput}`,
@@ -287,23 +320,19 @@ function EditorInner({
 
   const panel = (
     <div className="flex h-full flex-col overflow-hidden bg-white dark:bg-slate-900">
-      <div className="flex flex-nowrap items-center gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800 overflow-x-auto shrink-0 bg-slate-50 dark:bg-slate-800/50">
-        {/* Language selector - prominent like HackerRank */}
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">Language</span>
-          <select
-            value={lang}
-            onChange={(e) => switchLang(e.target.value as Language)}
-            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-400/30 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:focus:ring-indigo-400/20"
-            title="Select programming language"
-          >
-            {LANG_ORDER.map((l) => (
-              <option key={l} value={l}>
-                {LANGS[l].label}
-              </option>
-            ))}
-          </select>
-        </div>
+      <div className="flex flex-nowrap items-center gap-2 border-b border-slate-200 px-3 py-2 dark:border-slate-800 overflow-x-auto shrink-0 bg-slate-50 dark:bg-slate-800/50">
+        <select
+          value={lang}
+          onChange={(e) => switchLang(e.target.value as Language)}
+          className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-400/30 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:focus:ring-indigo-400/20"
+          title="Programming language"
+        >
+          {LANG_ORDER.map((l) => (
+            <option key={l} value={l}>
+              {LANGS[l].label}
+            </option>
+          ))}
+        </select>
 
         {/* Run button - compact */}
         <button
@@ -329,12 +358,12 @@ function EditorInner({
           )}
         </button>
 
-        {/* Submit button */}
+        {/* Submit = save + run + mark solved on success */}
         <button
-          onClick={runCode}
+          onClick={submitCode}
           disabled={run.isPending}
           className="ml-1 flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 transition-colors"
-          title="Submit code for testing"
+          title="Save and run — exit code 0 marks the problem solved"
         >
           <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
             <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/>
@@ -440,6 +469,16 @@ function EditorInner({
                   {run.data.code === 0 ? "✓" : "✕"} Exit {run.data.code}
                 </span>
               )}
+              {!run.isPending && verdict === "accepted" && (
+                <span className="rounded bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                  Accepted — marked solved
+                </span>
+              )}
+              {!run.isPending && verdict === "failed" && (
+                <span className="rounded bg-rose-100 px-2 py-0.5 font-semibold text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">
+                  Submission failed — check output
+                </span>
+              )}
             </div>
             <button
               onClick={() => setConsoleOpen(false)}
@@ -522,12 +561,14 @@ function EditorInner({
     </div>
   );
 
-  return fullscreen ? (
-    <div className="fixed inset-0 z-50 bg-slate-100 p-2 dark:bg-slate-950">{panel}</div>
-  ) : (
+  return (
     <>
       {showHelp && helpContent}
-      <div className="h-full">{panel}</div>
+      {fullscreen ? (
+        <div className="fixed inset-0 z-40 bg-slate-100 p-2 dark:bg-slate-950">{panel}</div>
+      ) : (
+        <div className="h-full">{panel}</div>
+      )}
     </>
   );
 }

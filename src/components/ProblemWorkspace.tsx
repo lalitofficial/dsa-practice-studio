@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo, type FC, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import DOMPurify from "dompurify";
 import {
   DockviewReact,
@@ -33,8 +34,12 @@ interface WorkspaceCtx {
   tags?: string[];
   embed: string | null;
   solutionsUrl: string;
+  backTo: string;
   onNoteDocChange: (d: { json: string; text: string }) => void;
-  onUpdateProblem?: (patch: any) => void;
+  onToggleStar: () => void;
+  onToggleDone: () => void;
+  /** Called when a Submit run finishes with exit code 0 — marks the problem solved. */
+  onAccepted: () => void;
 }
 
 const Ctx = createContext<WorkspaceCtx | null>(null);
@@ -55,9 +60,26 @@ const QuestionPanel: FC<IDockviewPanelProps> = () => {
   return (
     <div className="h-full flex flex-col bg-white dark:bg-slate-900">
       {/* Problem header - clean and minimal */}
-      <div className="shrink-0 border-b border-slate-200 dark:border-slate-700 px-6 py-3">
-        <div className="flex items-start justify-between gap-3 mb-2">
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white flex-1">{c.problem.title}</h1>
+      <div className="shrink-0 border-b border-slate-200 dark:border-slate-700 px-6 py-3 space-y-2">
+        <Link
+          to={c.backTo}
+          className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400"
+        >
+          ← {c.problem.unit}
+        </Link>
+        <div className="flex items-start gap-3">
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white flex-1 min-w-0">{c.problem.title}</h1>
+          <button
+            onClick={c.onToggleStar}
+            className={`shrink-0 text-xl leading-none transition-colors ${
+              c.problem.starred
+                ? "text-amber-400 hover:text-amber-500"
+                : "text-slate-300 hover:text-amber-400 dark:text-slate-600 dark:hover:text-amber-400"
+            }`}
+            title={c.problem.starred ? "Unstar" : "Star for revision"}
+          >
+            {c.problem.starred ? "★" : "☆"}
+          </button>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <span className={`px-2.5 py-0.5 rounded text-xs font-semibold ${
@@ -69,11 +91,27 @@ const QuestionPanel: FC<IDockviewPanelProps> = () => {
           }`}>
             {c.problem.difficulty}
           </span>
-          {!c.problem.leetcodeUrl && (
-            <span className="px-2.5 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300">
-              In-app
-            </span>
+          {c.problem.leetcodeUrl && (
+            <a
+              href={c.problem.leetcodeUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="px-2.5 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-700 hover:bg-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25 transition-colors"
+            >
+              LeetCode ↗
+            </a>
           )}
+          <button
+            onClick={c.onToggleDone}
+            className={`ml-auto px-2.5 py-0.5 rounded text-xs font-semibold transition-colors ${
+              c.problem.done
+                ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300"
+                : "bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600"
+            }`}
+            title={c.problem.done ? "Mark as not solved" : "Mark as solved"}
+          >
+            {c.problem.done ? "✓ Solved" : "Mark solved"}
+          </button>
         </div>
       </div>
 
@@ -206,7 +244,12 @@ const CodePanel: FC<IDockviewPanelProps> = () => {
   const c = useWorkspace();
   return (
     <div className="h-full bg-slate-900 dark:bg-slate-950 p-0">
-      <EditorPanel key={c.problem.id} problemId={c.problem.id} leetcodeUrl={c.problem.leetcodeUrl} />
+      <EditorPanel
+        key={c.problem.id}
+        problemId={c.problem.id}
+        leetcodeUrl={c.problem.leetcodeUrl}
+        onAccepted={c.onAccepted}
+      />
     </div>
   );
 };
@@ -326,7 +369,7 @@ function StatementBlock({
           </div>
         )}
         <div
-          className="lc-statement prose dark:prose-invert max-w-none text-base leading-relaxed text-slate-700 dark:text-slate-300"
+          className="lc-statement text-slate-700 dark:text-slate-300"
           dangerouslySetInnerHTML={{ __html: html }}
         />
       </div>

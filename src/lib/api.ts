@@ -15,11 +15,13 @@ import type {
   Sheet,
 } from "./types";
 
-class ApiError extends Error {
+export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  detail?: string;
+  constructor(status: number, message: string, detail?: string) {
     super(message);
     this.status = status;
+    this.detail = detail;
   }
 }
 
@@ -38,8 +40,8 @@ export function useAuthedFetch() {
         },
       });
       if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new ApiError(res.status, body.error || `Request failed (${res.status})`);
+        const body = (await res.json().catch(() => ({}))) as { error?: string; detail?: string };
+        throw new ApiError(res.status, body.error || `Request failed (${res.status})`, body.detail);
       }
       return (await res.json()) as T;
     },

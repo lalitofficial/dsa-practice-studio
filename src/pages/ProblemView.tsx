@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import DOMPurify from "dompurify";
 import { useLeetCodeStatement, useProblem, useProblems, useUpdateProgress } from "../lib/api";
 import { leetcodeSlug } from "../lib/leetcode";
@@ -92,45 +92,41 @@ export default function ProblemView() {
           tags={cleanHtml ? statementQuery.data?.tags : undefined}
           embed={embed}
           solutionsUrl={solutionsUrl}
+          backTo={`/sheet/${sheetId}`}
           onNoteDocChange={onNoteDocChange}
+          onToggleStar={() =>
+            update.mutate({ problemId: problem.id, sheetId, patch: { starred: !problem.starred } })
+          }
+          onToggleDone={() =>
+            update.mutate({ problemId: problem.id, sheetId, patch: { done: !problem.done } })
+          }
+          onAccepted={() => {
+            if (!problem.done) update.mutate({ problemId: problem.id, sheetId, patch: { done: true } });
+          }}
         />
       </div>
 
-      {/* Floating bottom-right navigation */}
-      <div className="absolute bottom-6 right-6 z-10 flex items-center gap-3">
+      {/* Floating bottom-right navigation (pure navigation; Submit marks solved) */}
+      <div className="absolute bottom-5 right-5 z-10 flex items-center gap-2">
         {prev && (
-          <NavBtn to={prev ? `/problem/${prev.id}` : undefined} label="◀ Prev" />
+          <button
+            onClick={() => navigate(`/problem/${prev.id}`)}
+            className="rounded-lg border border-slate-300 bg-white/90 px-4 py-2 text-sm font-semibold text-slate-700 shadow-lg backdrop-blur hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/90 dark:text-slate-200 dark:hover:bg-slate-700 transition-colors"
+            title="Previous problem"
+          >
+            ← Prev
+          </button>
         )}
         {next && (
           <button
-            onClick={() => {
-              update.mutate({ problemId: problem.id, sheetId, patch: { done: true } });
-              navigate(`/problem/${next.id}`);
-            }}
-            className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-indigo-700 px-5 py-2.5 text-sm font-bold text-white hover:from-indigo-700 hover:to-indigo-800 shadow-xl hover:shadow-2xl transition-all"
-            title="Mark solved and go to next"
+            onClick={() => navigate(`/problem/${next.id}`)}
+            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-lg hover:bg-indigo-700 transition-colors"
+            title="Next problem"
           >
-            <span>Next</span>
-            <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M8.59 16.59L10 18l6-6-6-6-1.41 1.41L13.17 12l-4.58 4.59z" />
-            </svg>
+            Next →
           </button>
         )}
       </div>
     </div>
-  );
-}
-
-function NavBtn({ to, label }: { to?: string; label: string }) {
-  if (!to) {
-    return <span className="rounded-lg px-2.5 py-1 text-slate-300 dark:text-slate-700">{label}</span>;
-  }
-  return (
-    <Link
-      to={to}
-      className="rounded-lg px-2.5 py-1 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-    >
-      {label}
-    </Link>
   );
 }
