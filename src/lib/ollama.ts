@@ -28,19 +28,46 @@ export async function listOllamaModels(): Promise<string[]> {
   return (d.models ?? []).map((m) => m.name);
 }
 
-export async function explainError(opts: {
-  model: string;
-  language: string;
-  code: string;
-  output: string;
-}): Promise<string> {
+/**
+ * Loads the model into memory ahead of time (fire-and-forget). Called as soon
+ * as a run fails so the model is warm by the time the user clicks Explain —
+ * loading a 7B model can take several seconds, generation can't start before.
+ */
+export function warmOllama() {
+  const model = storedModel();
+  if (!model) return;
+  fetch(`${ollamaUrl()}/api/generate`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ model, keep_alive: "30m" }),
+  }).catch(() => {
+    /* warm-up is best-effort */
+  });
+}
+
+/**
+ * Streams the explanation; `onText` receives the accumulated text after each
+ * chunk so the UI can render tokens as they arrive. Returns the full text.
+ */
+export async function explainError(
+  opts: {
+    model: string;
+    language: string;
+    code: string;
+    output: string;
+  },
+  onText?: (text: string) => void,
+): Promise<string> {
   const r = await fetch(`${ollamaUrl()}/api/chat`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    signal: AbortSignal.timeout(120_000),
+    signal: AbortSignal.timeout(180_000),
     body: JSON.stringify({
       model: opts.model,
-      stream: false,
+      stream: true,
+      keep_alive: "30m",
+      // Short, focused answers generate much faster on local hardware.
+      options: { num_predict: 400, temperature: 0.3, num_ctx: 4096 },
       messages: [
         {
           role: "system",
@@ -61,7 +88,34 @@ export async function explainError(opts: {
       ],
     }),
   });
-  if (!r.ok) throw new Error(`Ollama responded ${r.status}: ${(await r.text()).slice(0, 150)}`);
-  const d = (await r.json()) as { message?: { content?: string } };
-  return d.message?.content || "(empty response)";
+  if (!r.ok || !r.body) throw new Error(`Ollama responded ${r.status}: ${(await r.text()).slice(0, 150)}`);
+
+  // Ollama streams newline-delimited JSON objects.
+  const reader = r.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let full = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let nl;
+    while ((nl = buffer.indexOf("\n")) >= 0) {
+      const line = buffer.slice(0, nl).trim();
+      buffer = buffer.slice(nl + 1);
+      if (!line) continue;
+      try {
+        const d = JSON.parse(line) as { message?: { content?: string }; error?: string };
+        if (d.error) throw new Error(d.error);
+        if (d.message?.content) {
+          full += d.message.content;
+          onText?.(full);
+        }
+      } catch (e) {
+        if ((e as Error).message && !(e instanceof SyntaxError)) throw e;
+        /* ignore partial JSON */
+      }
+    }
+  }
+  return full || "(empty response)";
 }

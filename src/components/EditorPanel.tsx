@@ -9,7 +9,7 @@ import { java } from "@codemirror/lang-java";
 import { javascript } from "@codemirror/lang-javascript";
 import { githubDark, githubLight } from "@uiw/codemirror-theme-github";
 import { ApiError, useRunCode, useSaveSolution, useSolutions } from "../lib/api";
-import { explainError, listOllamaModels, ollamaUrl, setStoredModel, storedModel } from "../lib/ollama";
+import { explainError, listOllamaModels, ollamaUrl, setStoredModel, storedModel, warmOllama } from "../lib/ollama";
 import { useTheme } from "../lib/theme";
 import { Spinner } from "./ui";
 import type { Language } from "../lib/types";
@@ -293,6 +293,13 @@ function EditorInner({
     window.dispatchEvent(new CustomEvent("dsa:run-state", { detail: { pending: run.isPending } }));
   }, [run.isPending]);
 
+  // Pre-load the local Ollama model as soon as a run fails, so the
+  // explanation starts generating immediately if the user clicks Explain.
+  const failed = !run.isPending && (run.isError || (run.data != null && run.data.code !== 0));
+  useEffect(() => {
+    if (failed) warmOllama();
+  }, [failed]);
+
   // Esc exits fullscreen; Cmd/Ctrl+S force-saves; Cmd/Ctrl+Enter runs code
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -501,7 +508,7 @@ function EditorInner({
               )}
             </div>
             <div className="flex items-center gap-2">
-              {!run.isPending && (run.isError || (run.data != null && run.data.code !== 0)) && !aiOpen && (
+              {failed && !aiOpen && (
                 <button
                   onClick={() => setAiOpen(true)}
                   className="rounded bg-indigo-100 px-2 py-0.5 font-semibold text-indigo-700 hover:bg-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25 transition-colors"
@@ -631,18 +638,32 @@ function ExplainPane({
 }) {
   const [models, setModels] = useState<string[]>([]);
   const [model, setModel] = useState<string>(storedModel);
+  const [text, setText] = useState("");
   const [state, setState] = useState<
-    { status: "loading" } | { status: "done"; html: string } | { status: "error"; message: string }
+    { status: "loading" } | { status: "streaming" } | { status: "done" } | { status: "error"; message: string }
   >({ status: "loading" });
+  // Ignore late chunks from a superseded request (e.g. after a model switch).
+  const requestSeq = useRef(0);
+
+  // Render markdown progressively as tokens stream in.
+  const html = useMemo(
+    () => (text ? DOMPurify.sanitize(marked.parse(text, { async: false })) : ""),
+    [text],
+  );
 
   const explain = async (m: string) => {
+    const seq = ++requestSeq.current;
+    setText("");
     setState({ status: "loading" });
     try {
-      const text = await explainError({ model: m, language, code, output });
-      const html = DOMPurify.sanitize(await marked.parse(text));
-      setState({ status: "done", html });
+      await explainError({ model: m, language, code, output }, (t) => {
+        if (requestSeq.current !== seq) return;
+        setText(t);
+        setState({ status: "streaming" });
+      });
+      if (requestSeq.current === seq) setState({ status: "done" });
     } catch (e) {
-      setState({ status: "error", message: (e as Error).message });
+      if (requestSeq.current === seq) setState({ status: "error", message: (e as Error).message });
     }
   };
 
@@ -718,11 +739,14 @@ function ExplainPane({
         {state.status === "error" && (
           <p className="py-2 text-xs leading-relaxed text-rose-600 dark:text-rose-400">{state.message}</p>
         )}
-        {state.status === "done" && (
+        {(state.status === "streaming" || state.status === "done") && (
           <div
             className="md-rich text-[13px] leading-relaxed text-slate-700 dark:text-slate-300"
-            dangerouslySetInnerHTML={{ __html: state.html }}
+            dangerouslySetInnerHTML={{ __html: html }}
           />
+        )}
+        {state.status === "streaming" && (
+          <span className="inline-block h-3 w-1.5 animate-pulse bg-indigo-400" />
         )}
       </div>
     </div>

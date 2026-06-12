@@ -127,8 +127,17 @@ export interface RunResult {
 export function useRunCode() {
   const fetcher = useAuthedFetch();
   return useMutation({
-    mutationFn: (vars: { language: string; code: string; stdin: string }) =>
-      fetcher<RunResult>("/api/run", { method: "POST", body: JSON.stringify(vars) }),
+    mutationFn: async (vars: { language: string; code: string; stdin: string }) => {
+      // Fast path: run straight from the browser (Godbolt/Wandbox send CORS
+      // headers) — skips the Clerk token fetch and the serverless hop.
+      const { runDirect } = await import("./runner");
+      try {
+        return await runDirect(vars.language, vars.code, vars.stdin);
+      } catch {
+        // Fallback: server route, which retries across both services.
+        return fetcher<RunResult>("/api/run", { method: "POST", body: JSON.stringify(vars) });
+      }
+    },
   });
 }
 
