@@ -90,11 +90,12 @@ function EditorInner({
   });
   const [wrap, setWrap] = useState<boolean>(() => localStorage.getItem(WRAP_KEY) === "1");
   const run = useRunCode();
-  const [consoleOpen, setConsoleOpen] = useState(false);
+  const [consoleOpen, setConsoleOpen] = useState(true); // Default to open for compiled languages
   const [stdin, setStdin] = useState("");
-  const [consoleHeight, setConsoleHeight] = useState(192); // h-48 = 12rem = 192px
-  const [consoleTab, setConsoleTab] = useState<"input" | "output">("output");
+  const [consoleHeight, setConsoleHeight] = useState(240); // Increased for split view
   const resizeRef = useRef<HTMLDivElement>(null);
+  const consoleResizeRef = useRef<HTMLDivElement>(null);
+  const [splitRatio, setSplitRatio] = useState(0.5); // 50/50 split
 
   useEffect(() => localStorage.setItem(FONT_KEY, String(fontSize)), [fontSize]);
   useEffect(() => localStorage.setItem(WRAP_KEY, wrap ? "1" : "0"), [wrap]);
@@ -145,6 +146,36 @@ function EditorInner({
     divider.addEventListener("mousedown", handleMouseDown);
     return () => divider.removeEventListener("mousedown", handleMouseDown);
   }, [consoleOpen, consoleHeight]);
+
+  // Horizontal split resize handler (input/output divider)
+  useEffect(() => {
+    if (!consoleOpen || !consoleResizeRef.current) return;
+
+    const handleMouseDown = (e: MouseEvent) => {
+      e.preventDefault();
+      const startX = e.clientX;
+      const startRatio = splitRatio;
+
+      const handleMouseMove = (moveEvent: MouseEvent) => {
+        const diff = moveEvent.clientX - startX;
+        const containerWidth = consoleResizeRef.current?.parentElement?.offsetWidth || 400;
+        const newRatio = Math.max(0.2, Math.min(0.8, startRatio + diff / containerWidth));
+        setSplitRatio(newRatio);
+      };
+
+      const handleMouseUp = () => {
+        document.removeEventListener("mousemove", handleMouseMove);
+        document.removeEventListener("mouseup", handleMouseUp);
+      };
+
+      document.addEventListener("mousemove", handleMouseMove);
+      document.addEventListener("mouseup", handleMouseUp);
+    };
+
+    const divider = consoleResizeRef.current;
+    divider.addEventListener("mousedown", handleMouseDown);
+    return () => divider.removeEventListener("mousedown", handleMouseDown);
+  }, [consoleOpen, splitRatio]);
 
   const flush = (l: Language, code: string) => {
     if (code === savedMap[l]) return;
@@ -354,43 +385,28 @@ function EditorInner({
 
       {consoleOpen && (
         <div className="flex shrink-0 flex-col border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/30" style={{ height: `${consoleHeight}px` }}>
+          {/* Vertical resize handle */}
           <div
             ref={resizeRef}
             className="h-1 shrink-0 cursor-row-resize bg-slate-300 hover:bg-slate-400 dark:bg-slate-700 dark:hover:bg-slate-600 transition-colors"
             title="Drag to resize console (or use ⌘/Ctrl+J to toggle)"
           />
-          <div className="flex items-center justify-between border-b border-slate-200 px-3 py-1.5 text-xs dark:border-slate-800">
+
+          {/* Console header */}
+          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2 text-xs dark:border-slate-800 shrink-0">
             <div className="flex items-center gap-3">
-              {/* Console tabs like HackerRank */}
-              <button
-                onClick={() => setConsoleTab("input")}
-                className={`px-2 py-1 font-medium transition-colors ${
-                  consoleTab === "input"
-                    ? "text-indigo-600 border-b-2 border-indigo-600 dark:text-indigo-400 dark:border-indigo-400"
-                    : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300"
-                }`}
-              >
-                Input
-              </button>
-              <button
-                onClick={() => setConsoleTab("output")}
-                className={`px-2 py-1 font-medium transition-colors ${
-                  consoleTab === "output"
-                    ? "text-indigo-600 border-b-2 border-indigo-600 dark:text-indigo-400 dark:border-indigo-400"
-                    : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300"
-                }`}
-              >
-                Output
-              </button>
-              <div className="ml-2 h-4 w-px bg-slate-300 dark:bg-slate-600" />
-              {run.isPending && <span className="text-slate-500 dark:text-slate-400">running…</span>}
+              <span className="font-semibold text-slate-700 dark:text-slate-300">Console</span>
+              <div className="h-4 w-px bg-slate-300 dark:bg-slate-600" />
+              {run.isPending && <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                <span className="animate-spin">⟳</span> Running…
+              </span>}
               {!run.isPending && run.data && (
                 <span
-                  className={
+                  className={`font-semibold ${
                     run.data.code === 0
-                      ? "text-emerald-600 dark:text-emerald-400 font-semibold"
-                      : "text-rose-600 dark:text-rose-400 font-semibold"
-                  }
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-rose-600 dark:text-rose-400"
+                  }`}
                 >
                   {run.data.code === 0 ? "✓" : "✕"} Exit {run.data.code}
                 </span>
@@ -404,19 +420,38 @@ function EditorInner({
               ✕
             </button>
           </div>
-          <div className="min-h-0 flex-1 overflow-hidden">
-            {consoleTab === "input" ? (
+
+          {/* Split panel: Input | Output */}
+          <div className="flex min-h-0 flex-1 overflow-hidden">
+            {/* Input panel */}
+            <div className="flex flex-col overflow-hidden" style={{ width: `${splitRatio * 100}%` }}>
+              <div className="border-b border-slate-200 dark:border-slate-800 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 shrink-0">
+                Input (stdin)
+              </div>
               <textarea
                 value={stdin}
                 onChange={(e) => setStdin(e.target.value)}
                 placeholder="Provide input to your program…"
-                className="h-full w-full resize-none bg-white p-3 font-mono text-xs outline-none dark:bg-slate-900 dark:text-slate-100"
+                className="min-h-0 flex-1 resize-none bg-white p-3 font-mono text-xs outline-none dark:bg-slate-900 dark:text-slate-100"
               />
-            ) : (
-              <pre className="h-full w-full overflow-auto bg-white p-3 font-mono text-xs text-slate-700 dark:bg-slate-900 dark:text-slate-300 whitespace-pre-wrap break-words">
+            </div>
+
+            {/* Horizontal resize handle */}
+            <div
+              ref={consoleResizeRef}
+              className="w-1 shrink-0 cursor-col-resize bg-slate-300 hover:bg-slate-400 dark:bg-slate-700 dark:hover:bg-slate-600 transition-colors"
+              title="Drag to resize panels"
+            />
+
+            {/* Output panel */}
+            <div className="flex flex-col overflow-hidden" style={{ width: `${(1 - splitRatio) * 100}%` }}>
+              <div className="border-b border-slate-200 dark:border-slate-800 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 shrink-0">
+                Output (stdout)
+              </div>
+              <pre className="min-h-0 flex-1 overflow-auto bg-white p-3 font-mono text-xs text-slate-700 dark:bg-slate-900 dark:text-slate-300 whitespace-pre-wrap break-words">
                 {runOutput || "(no output)"}
               </pre>
-            )}
+            </div>
           </div>
         </div>
       )}
