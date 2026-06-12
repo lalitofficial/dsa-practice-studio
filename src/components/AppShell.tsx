@@ -69,8 +69,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/80 backdrop-blur dark:border-slate-800 dark:bg-slate-950/80">
+    <div className="flex h-screen flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 overflow-hidden">
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/80 backdrop-blur dark:border-slate-800 dark:bg-slate-950/80 shrink-0">
         <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-2 px-4">
           <Link to="/" className="flex items-center gap-2 font-semibold">
             <span className="grid size-8 place-items-center rounded-lg bg-indigo-500 text-white">⌘</span>
@@ -115,15 +115,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-6 sm:pb-10">{children}</main>
+      <main className="flex-1 min-h-0 overflow-hidden mx-auto w-full max-w-[1400px] px-4 pt-6">{children}</main>
 
       {/* Mobile bottom navigation */}
-      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-2 border-t border-slate-200 bg-white/95 backdrop-blur sm:hidden dark:border-slate-800 dark:bg-slate-950/95">
+      <nav className="shrink-0 h-14 grid grid-cols-2 border-t border-slate-200 bg-white/95 backdrop-blur sm:hidden dark:border-slate-800 dark:bg-slate-950/95">
         <NavLink
           to="/"
           end
           className={({ isActive }) =>
-            `flex flex-col items-center gap-0.5 py-2.5 text-xs ${
+            `flex flex-col items-center justify-center gap-0.5 text-xs ${
               isActive ? "text-indigo-600 dark:text-indigo-400" : "text-slate-500 dark:text-slate-400"
             }`
           }
@@ -133,7 +133,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <NavLink
           to="/revision"
           className={({ isActive }) =>
-            `flex flex-col items-center gap-0.5 py-2.5 text-xs ${
+            `flex flex-col items-center justify-center gap-0.5 text-xs ${
               isActive ? "text-indigo-600 dark:text-indigo-400" : "text-slate-500 dark:text-slate-400"
             }`
           }

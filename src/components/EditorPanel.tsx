@@ -254,7 +254,7 @@ function EditorInner({
 
   const panel = (
     <div className="flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 px-2 py-1.5 dark:border-slate-800">
+      <div className="flex flex-nowrap items-center gap-1 border-b border-slate-200 px-2 py-1.5 dark:border-slate-800 overflow-x-auto shrink-0">
         <select
           value={lang}
           onChange={(e) => switchLang(e.target.value as Language)}
@@ -283,19 +283,19 @@ function EditorInner({
           <button onClick={() => setFontSize((s) => Math.min(24, s + 1))} className={action} title="Larger font">
             A+
           </button>
-          <button onClick={() => setWrap((w) => !w)} className={wrap ? actionActive : action} title="Toggle word wrap">
+          <button onClick={() => setWrap((w) => !w)} className={`${wrap ? actionActive : action} hidden sm:block`} title="Toggle word wrap">
             Wrap
           </button>
-          <button onClick={copyCode} className={action} title="Copy code">
+          <button onClick={copyCode} className={`${action} hidden sm:block`} title="Copy code">
             {copied ? "Copied!" : "Copy"}
           </button>
-          <button onClick={resetCode} className={action} title="Reset to starter template">
+          <button onClick={resetCode} className={`${action} hidden sm:block`} title="Reset to starter template">
             Reset
           </button>
           {leetcodeUrl && (
             <button
               onClick={copyAndOpenLeetCode}
-              className="rounded-md bg-amber-500 px-2 py-1 text-xs font-medium text-white hover:bg-amber-600"
+              className="hidden sm:block rounded-md bg-amber-500 px-2 py-1 text-xs font-medium text-white hover:bg-amber-600"
               title="Copy your code and open the problem on LeetCode"
             >
               Copy → LeetCode ↗
