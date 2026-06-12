@@ -93,6 +93,7 @@ function EditorInner({
   const [consoleOpen, setConsoleOpen] = useState(true); // Default to open for compiled languages
   const [stdin, setStdin] = useState("");
   const [consoleHeight, setConsoleHeight] = useState(240); // Increased for split view
+  const [showHelp, setShowHelp] = useState(false);
   const resizeRef = useRef<HTMLDivElement>(null);
   const consoleResizeRef = useRef<HTMLDivElement>(null);
   const [splitRatio, setSplitRatio] = useState(0.5); // 50/50 split
@@ -329,10 +330,18 @@ function EditorInner({
         </button>
 
         <div className="ml-auto flex items-center gap-2">
-          <button onClick={() => setFontSize((s) => Math.max(11, s - 1))} className={action} title="Smaller font">
+          <button
+            onClick={() => setFontSize((s) => Math.max(11, s - 1))}
+            className={action}
+            title="Decrease font size"
+          >
             A−
           </button>
-          <button onClick={() => setFontSize((s) => Math.min(24, s + 1))} className={action} title="Larger font">
+          <button
+            onClick={() => setFontSize((s) => Math.min(24, s + 1))}
+            className={action}
+            title="Increase font size"
+          >
             A+
           </button>
           <button onClick={() => setWrap((w) => !w)} className={`${wrap ? actionActive : action} hidden sm:block`} title="Toggle word wrap">
@@ -354,9 +363,16 @@ function EditorInner({
             </button>
           )}
           <button
+            onClick={() => setShowHelp(!showHelp)}
+            className={showHelp ? actionActive : action}
+            title="Show keyboard shortcuts"
+          >
+            ?
+          </button>
+          <button
             onClick={() => setFullscreen((f) => !f)}
             className={action}
-            title={fullscreen ? "Exit full screen (Esc)" : "Full screen"}
+            title={fullscreen ? "Exit fullscreen (Esc)" : "Fullscreen"}
           >
             {fullscreen ? <CompressIcon /> : <ExpandIcon />}
           </button>
@@ -458,10 +474,48 @@ function EditorInner({
     </div>
   );
 
+  const helpContent = (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 dark:bg-black/70 p-4">
+      <div className="bg-white dark:bg-slate-900 rounded-lg max-w-md w-full max-h-96 overflow-y-auto shadow-xl">
+        <div className="sticky top-0 bg-slate-50 dark:bg-slate-800 px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white">Keyboard Shortcuts</h2>
+          <button
+            onClick={() => setShowHelp(false)}
+            className="text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+          >
+            ✕
+          </button>
+        </div>
+        <div className="px-6 py-4 space-y-3">
+          <div className="space-y-2">
+            <div className="font-semibold text-slate-900 dark:text-white text-sm">Code Editing</div>
+            <div className="space-y-1 text-xs text-slate-600 dark:text-slate-400">
+              <div className="flex justify-between"><span>Run Code</span><kbd className="bg-slate-200 dark:bg-slate-700 px-2 py-0.5 rounded">⌘/Ctrl+Enter</kbd></div>
+              <div className="flex justify-between"><span>Toggle Console</span><kbd className="bg-slate-200 dark:bg-slate-700 px-2 py-0.5 rounded">⌘/Ctrl+J</kbd></div>
+              <div className="flex justify-between"><span>Save Code</span><kbd className="bg-slate-200 dark:bg-slate-700 px-2 py-0.5 rounded">⌘/Ctrl+S</kbd></div>
+              <div className="flex justify-between"><span>Exit Fullscreen</span><kbd className="bg-slate-200 dark:bg-slate-700 px-2 py-0.5 rounded">Esc</kbd></div>
+            </div>
+          </div>
+          <div className="space-y-2 pt-2">
+            <div className="font-semibold text-slate-900 dark:text-white text-sm">Tips</div>
+            <div className="space-y-1 text-xs text-slate-600 dark:text-slate-400">
+              <p>✓ Code is auto-saved every 700ms</p>
+              <p>✓ Drag dividers to resize panels</p>
+              <p>✓ Language selector to switch languages</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
   return fullscreen ? (
     <div className="fixed inset-0 z-50 bg-slate-100 p-2 dark:bg-slate-950">{panel}</div>
   ) : (
-    <div className="h-full">{panel}</div>
+    <>
+      {showHelp && helpContent}
+      <div className="h-full">{panel}</div>
+    </>
   );
 }
 
