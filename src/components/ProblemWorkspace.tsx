@@ -43,7 +43,7 @@ const useWorkspace = () => {
   return c;
 };
 
-const LAYOUT_KEY = "dsa-dock-v2";
+const LAYOUT_KEY = "dsa-dock-v3"; // Bumped to reset cached layouts
 
 // ---- panels ----
 
@@ -247,6 +247,7 @@ export function ProblemWorkspace(props: WorkspaceCtx) {
       title: "Notes",
       position: { referencePanel: "code", direction: "within" },
     });
+
     event.api.getPanel("question")?.api.setActive();
     if (!narrow) event.api.getPanel("code")?.api.setActive();
   };
