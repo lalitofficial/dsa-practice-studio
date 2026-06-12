@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import DOMPurify from "dompurify";
 import { useLeetCodeStatement, useProblem, useProblems, useUpdateProgress } from "../lib/api";
 import { leetcodeSlug } from "../lib/leetcode";
@@ -27,7 +28,6 @@ export default function ProblemView() {
   const { data: problem, isLoading, isError } = useProblem(problemId);
   const { data: siblings } = useProblems(problem?.sheetId);
   const update = useUpdateProgress();
-  const navigate = useNavigate();
 
   const slug = problem?.leetcodeUrl ? leetcodeSlug(problem.leetcodeUrl) : undefined;
   const statementQuery = useLeetCodeStatement(slug);
@@ -92,7 +92,6 @@ export default function ProblemView() {
           tags={cleanHtml ? statementQuery.data?.tags : undefined}
           embed={embed}
           solutionsUrl={solutionsUrl}
-          backTo={`/sheet/${sheetId}`}
           onNoteDocChange={onNoteDocChange}
           onToggleStar={() =>
             update.mutate({ problemId: problem.id, sheetId, patch: { starred: !problem.starred } })
@@ -106,27 +105,136 @@ export default function ProblemView() {
         />
       </div>
 
-      {/* Floating bottom-right navigation (pure navigation; Submit marks solved) */}
-      <div className="absolute bottom-5 right-5 z-10 flex items-center gap-2">
-        {prev && (
-          <button
-            onClick={() => navigate(`/problem/${prev.id}`)}
-            className="rounded-lg border border-slate-300 bg-white/90 px-4 py-2 text-sm font-semibold text-slate-700 shadow-lg backdrop-blur hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/90 dark:text-slate-200 dark:hover:bg-slate-700 transition-colors"
-            title="Previous problem"
-          >
-            ← Prev
-          </button>
-        )}
-        {next && (
-          <button
-            onClick={() => navigate(`/problem/${next.id}`)}
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-lg hover:bg-indigo-700 transition-colors"
-            title="Next problem"
-          >
-            Next →
-          </button>
-        )}
-      </div>
+      {/* LeetCode-style contextual topbar content (portaled into the AppShell header) */}
+      <TopbarNav
+        sheetId={sheetId}
+        prevId={prev?.id}
+        nextId={next?.id}
+        siblings={siblings}
+        currentId={problem.id}
+      />
     </div>
+  );
+}
+
+/** Portals "Problem List / ◀ ▶ / shuffle" into #topbar-left and Run/Submit into #topbar-center. */
+function TopbarNav({
+  sheetId,
+  prevId,
+  nextId,
+  siblings,
+  currentId,
+}: {
+  sheetId: string;
+  prevId?: string;
+  nextId?: string;
+  siblings?: { id: string; done: boolean }[];
+  currentId: string;
+}) {
+  const navigate = useNavigate();
+  const [left, setLeft] = useState<HTMLElement | null>(null);
+  const [center, setCenter] = useState<HTMLElement | null>(null);
+  const [running, setRunning] = useState(false);
+
+  useEffect(() => {
+    setLeft(document.getElementById("topbar-left"));
+    setCenter(document.getElementById("topbar-center"));
+  }, []);
+
+  // Editor broadcasts run state so these buttons can disable while running.
+  useEffect(() => {
+    const onState = (e: Event) => setRunning(!!(e as CustomEvent).detail?.pending);
+    window.addEventListener("dsa:run-state", onState);
+    return () => window.removeEventListener("dsa:run-state", onState);
+  }, []);
+
+  const shuffle = () => {
+    const pool = (siblings ?? []).filter((p) => p.id !== currentId && !p.done);
+    const pick = pool.length
+      ? pool[Math.floor(Math.random() * pool.length)]
+      : (siblings ?? []).find((p) => p.id !== currentId);
+    if (pick) navigate(`/problem/${pick.id}`);
+  };
+
+  const iconBtn =
+    "grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-35 disabled:hover:bg-transparent dark:text-slate-400 dark:hover:bg-slate-800 transition-colors";
+
+  const leftContent = (
+    <>
+      <span className="mx-1 hidden h-4 w-px bg-slate-200 sm:block dark:bg-slate-800" />
+      <Link
+        to={`/sheet/${sheetId}`}
+        className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+        title="Back to problem list"
+      >
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M4 6h16M4 12h16M4 18h10" strokeLinecap="round" />
+        </svg>
+        <span className="hidden md:inline">Problem List</span>
+      </Link>
+      <button
+        onClick={() => prevId && navigate(`/problem/${prevId}`)}
+        disabled={!prevId}
+        className={iconBtn}
+        title="Previous problem"
+      >
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="m15 18-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      <button
+        onClick={() => nextId && navigate(`/problem/${nextId}`)}
+        disabled={!nextId}
+        className={iconBtn}
+        title="Next problem"
+      >
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="m9 6 6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      <button onClick={shuffle} className={iconBtn} title="Random unsolved problem">
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+    </>
+  );
+
+  const centerContent = (
+    <>
+      <button
+        onClick={() => window.dispatchEvent(new Event("dsa:run"))}
+        disabled={running}
+        className="flex items-center gap-1.5 rounded-lg bg-slate-100 px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-50 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 transition-colors"
+        title="Run code (⌘/Ctrl+Enter)"
+      >
+        {running ? (
+          <span className="inline-block size-3 animate-spin rounded-full border-2 border-slate-400 border-t-transparent" />
+        ) : (
+          <svg className="size-3" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M8 5v14l11-7z" />
+          </svg>
+        )}
+        Run
+      </button>
+      <button
+        onClick={() => window.dispatchEvent(new Event("dsa:submit"))}
+        disabled={running}
+        className="flex items-center gap-1.5 rounded-lg bg-emerald-100 px-3.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-200 disabled:opacity-50 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25 transition-colors"
+        title="Submit — exit code 0 marks the problem solved"
+      >
+        <svg className="size-3" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+          <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        Submit
+      </button>
+    </>
+  );
+
+  return (
+    <>
+      {left && createPortal(leftContent, left)}
+      {center && createPortal(centerContent, center)}
+    </>
   );
 }

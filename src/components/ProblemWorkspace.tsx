@@ -1,5 +1,4 @@
 import { createContext, useContext, useMemo, type FC, type ReactNode } from "react";
-import { Link } from "react-router-dom";
 import DOMPurify from "dompurify";
 import {
   DockviewReact,
@@ -34,7 +33,6 @@ interface WorkspaceCtx {
   tags?: string[];
   embed: string | null;
   solutionsUrl: string;
-  backTo: string;
   onNoteDocChange: (d: { json: string; text: string }) => void;
   onToggleStar: () => void;
   onToggleDone: () => void;
@@ -70,13 +68,7 @@ const QuestionPanel: FC<IDockviewPanelProps> = () => {
     <div className="h-full overflow-y-auto bg-white dark:bg-slate-900">
       {/* Title block scrolls with the statement, like LeetCode */}
       <div className="px-5 pb-2 pt-4">
-        <Link
-          to={c.backTo}
-          className="text-xs text-slate-400 hover:text-indigo-500 dark:text-slate-500 dark:hover:text-indigo-400"
-        >
-          ← {c.problem.unit}
-        </Link>
-        <div className="mt-1 flex items-center gap-3">
+        <div className="flex items-center gap-3">
           <h1 className="min-w-0 flex-1 text-lg font-semibold text-slate-900 dark:text-white">
             {c.problem.title}
           </h1>

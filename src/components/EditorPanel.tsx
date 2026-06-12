@@ -242,6 +242,7 @@ function EditorInner({
   };
 
   const runCode = () => {
+    if (run.isPending) return;
     setVerdict(null);
     setConsoleOpen(true);
     run.mutate({ language: lang, code: draftsRef.current[lang] ?? value, stdin });
@@ -249,6 +250,7 @@ function EditorInner({
 
   // Submit = save + run; exit code 0 marks the problem solved.
   const submitCode = () => {
+    if (run.isPending) return;
     const code = draftsRef.current[lang] ?? value;
     flush(lang, code);
     setVerdict(null);
@@ -268,6 +270,22 @@ function EditorInner({
       },
     );
   };
+
+  // Bridge for the topbar Run/Submit buttons (portaled into the AppShell header).
+  // No dep array: handlers must close over current lang/value/stdin.
+  useEffect(() => {
+    const onRun = () => runCode();
+    const onSubmit = () => submitCode();
+    window.addEventListener("dsa:run", onRun);
+    window.addEventListener("dsa:submit", onSubmit);
+    return () => {
+      window.removeEventListener("dsa:run", onRun);
+      window.removeEventListener("dsa:submit", onSubmit);
+    };
+  });
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("dsa:run-state", { detail: { pending: run.isPending } }));
+  }, [run.isPending]);
 
   // Esc exits fullscreen; Cmd/Ctrl+S force-saves; Cmd/Ctrl+Enter runs code
   useEffect(() => {
@@ -335,35 +353,37 @@ function EditorInner({
           ))}
         </select>
 
-        <div className="mx-1 h-4 w-px bg-slate-300 dark:bg-slate-700" />
-
-        {/* Run: neutral. Submit: green (LeetCode convention). */}
-        <button
-          onClick={runCode}
-          disabled={run.isPending}
-          className="flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-200/60 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-700/60 transition-colors"
-          title="Run code (⌘/Ctrl+Enter)"
-        >
-          {run.isPending ? (
-            <span className="inline-block size-3 animate-spin rounded-full border-2 border-slate-400 border-t-transparent" />
-          ) : (
-            <svg className="size-3" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M8 5v14l11-7z" />
+        {/* Run/Submit live in the topbar on desktop; show here only when the
+            topbar is unreachable (mobile or editor fullscreen). */}
+        <div className={`${fullscreen ? "flex" : "flex sm:hidden"} items-center gap-1`}>
+          <div className="mx-1 h-4 w-px bg-slate-300 dark:bg-slate-700" />
+          <button
+            onClick={runCode}
+            disabled={run.isPending}
+            className="flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-200/60 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-700/60 transition-colors"
+            title="Run code (⌘/Ctrl+Enter)"
+          >
+            {run.isPending ? (
+              <span className="inline-block size-3 animate-spin rounded-full border-2 border-slate-400 border-t-transparent" />
+            ) : (
+              <svg className="size-3" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+            )}
+            Run
+          </button>
+          <button
+            onClick={submitCode}
+            disabled={run.isPending}
+            className="flex items-center gap-1.5 rounded-md bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-200 disabled:opacity-50 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25 transition-colors"
+            title="Save and run — exit code 0 marks the problem solved"
+          >
+            <svg className="size-3" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+              <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-          )}
-          Run
-        </button>
-        <button
-          onClick={submitCode}
-          disabled={run.isPending}
-          className="flex items-center gap-1.5 rounded-md bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-200 disabled:opacity-50 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25 transition-colors"
-          title="Save and run — exit code 0 marks the problem solved"
-        >
-          <svg className="size-3" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-            <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          Submit
-        </button>
+            Submit
+          </button>
+        </div>
 
         <div className="ml-auto flex items-center gap-2">
           <button
